@@ -10,7 +10,6 @@ public enum GameFactory {
         case .spider: return Spider(seed: seed, options: options)
         case .pyramid: return Pyramid(seed: seed, options: options)
         case .triPeaks: return TriPeaks(seed: seed, options: options)
-        case .golf: return Golf(seed: seed, options: options)
         case .yukon: return Yukon(seed: seed, options: options)
         }
     }

@@ -99,8 +99,8 @@ enum GoalTuning {
         case .klondike:
             score = min(700, 450 + level * 80 + variation * 20)
             time = max(180, 420 - level * 50 - variation * 10)
-            // 감사 실측 경로 143수(+15% → 165수)를 tier 0 전 변형이 넘도록 잡는다.
-            moves = max(85, 175 - level * 15 - variation * 5)
+            // 감사 실측 최대 183수(tier 1·variation 1)를 같은 tier 전 변형이 넘도록 잡는다.
+            moves = max(85, 220 - level * 15 - variation * 5)
         case .freeCell:
             // 프리셀은 카드 52장을 모두 올리면 정확히 520점이 상한이다.
             score = min(500, 380 + level * 40 + variation * 10)
@@ -120,10 +120,6 @@ enum GoalTuning {
             time = max(150, 300 - level * 40 - variation * 10)
             // 트라이픽스는 카드 52장을 한 장씩 걷으므로 52이동이 이론 최소다.
             moves = max(54, 82 - level * 8 - variation * 2)
-        case .golf:
-            score = min(300, 220 + level * 20 + variation * 5)
-            time = max(150, 300 - level * 40 - variation * 10)
-            moves = max(36, 52 - level * 4 - variation)
         case .yukon:
             score = min(560, 420 + level * 35 + variation * 10)
             time = max(240, 480 - level * 50 - variation * 10)
@@ -231,10 +227,10 @@ enum CollectionCatalog {
         "mixed.classic#1": 14695020681923175191,
         "mixed.classic#2": 14695021781434803402,
         "mixed.classic#3": 14695022880946431618,
-        "mixed.classic#4": 14695015184365034136,
+        "mixed.classic#4": 14695015184365034138,
         "mixed.easy#0": 740841959043357188,
-        "mixed.easy#1": 740843058554985397,
-        "mixed.easy#2": 740839760020100764,
+        "mixed.easy#1": 740843058554985398,
+        "mixed.easy#2": 740839760020100766,
         "mixed.easy#3": 740840859531728975,
         "mixed.easy#4": 740837560996844347,
         "mixed.anniversary31#0": 2553760268577351010,
@@ -249,24 +245,64 @@ enum CollectionCatalog {
         "mixed.retro#4": 8074929551365563304,
         "mixed.dark#0": 11936194944512074026,
         "mixed.dark#1": 11936196044023702245,
-        "mixed.dark#2": 11936197143535330447,
+        "mixed.dark#2": 11936197143535330449,
         "mixed.dark#3": 11936198243046958657,
-        "mixed.dark#4": 11936199342558586872,
+        "mixed.dark#4": 11936199342558586873,
         "mixed.autumn#0": 5365209570801805575,
         "mixed.autumn#1": 5365210670313433788,
         "mixed.autumn#2": 5365207371778549153,
         "mixed.autumn#3": 5365208471290177363,
-        "mixed.autumn#4": 5365213968848318418,
+        "mixed.autumn#4": 5365213968848318419,
         "mixed.worldTour#0": 16748044349662507131,
         "mixed.worldTour#1": 16748045449174135347,
-        "mixed.worldTour#2": 16748042150639250708,
+        "mixed.worldTour#2": 16748042150639250711,
         "mixed.worldTour#3": 16748043250150878919,
         "mixed.worldTour#4": 16748039951615994286,
         "mixed.xbox20#0": 9226559897943797799,
         "mixed.xbox20#1": 9226558798432169590,
         "mixed.xbox20#2": 9226562096967054221,
         "mixed.xbox20#3": 9226560997455426012,
-        "mixed.xbox20#4": 9226555499897284955,
+        "mixed.xbox20#4": 9226555499897284956,
+        "mixed.dawn#0": 5123294164223073102,
+        "mixed.dawn#1": 5123295263734701313,
+        "mixed.dawn#2": 5123291965199816680,
+        "mixed.dawn#3": 5123293064711444891,
+        "mixed.dawn#4": 5123298562269585948,
+        "mixed.garden#0": 4621225911173273045,
+        "mixed.garden#1": 4621224811661644834,
+        "mixed.garden#2": 4621223712150016625,
+        "mixed.garden#3": 4621222612638388412,
+        "mixed.garden#4": 4621221513126760201,
+        "mixed.cafe#0": 18269269226084039553,
+        "mixed.cafe#1": 18269268126572411342,
+        "mixed.cafe#2": 18269267027060783131,
+        "mixed.cafe#3": 18269265927549154922,
+        "mixed.cafe#4": 18269273624130552397,
+        "mixed.jazz#0": 11311688218451561649,
+        "mixed.jazz#1": 11311687118939933438,
+        "mixed.jazz#2": 11311686019428305227,
+        "mixed.jazz#3": 11311684919916677016,
+        "mixed.jazz#4": 11311692616498074493,
+        "mixed.winter#0": 3308012699931176645,
+        "mixed.winter#1": 3308011600419548434,
+        "mixed.winter#2": 3308010500907920223,
+        "mixed.winter#3": 3308009401396292012,
+        "mixed.winter#4": 3308008301884663803,
+        "mixed.campfire#0": 6908752095315541757,
+        "mixed.campfire#1": 6908750995803913546,
+        "mixed.campfire#2": 6908749896292285338,
+        "mixed.campfire#3": 6908748796780657124,
+        "mixed.campfire#4": 6908747697269028913,
+        "mixed.cosmos#0": 17374354718413231973,
+        "mixed.cosmos#1": 17374355817924860179,
+        "mixed.cosmos#2": 17374356917436488390,
+        "mixed.cosmos#3": 17374358016948116602,
+        "mixed.cosmos#4": 17374359116459744812,
+        "mixed.celebration#0": 8372229465755893178,
+        "mixed.celebration#1": 8372230565267521387,
+        "mixed.celebration#2": 8372231664779149598,
+        "mixed.celebration#3": 8372232764290777809,
+        "mixed.celebration#4": 8372233863802406020,
     ]
 
     /// 저장된 도전 id에 감사 확인 시드가 있는지.
@@ -304,6 +340,14 @@ enum CollectionCatalog {
         MixedSpec(id: "mixed.autumn", accent: "#A4561C", symbol: "wind", unlock: 5, tier: 1),
         MixedSpec(id: "mixed.worldTour", accent: "#1D5F8A", symbol: "airplane", unlock: 6, tier: 2),
         MixedSpec(id: "mixed.xbox20", accent: "#2F5D3A", symbol: "xbox.logo", unlock: 8, tier: 3),
+        MixedSpec(id: "mixed.dawn", accent: "#C96B2C", symbol: "sunrise.fill", unlock: 7, tier: 0),
+        MixedSpec(id: "mixed.garden", accent: "#3F7D3A", symbol: "tree.fill", unlock: 9, tier: 1),
+        MixedSpec(id: "mixed.cafe", accent: "#8B5E3C", symbol: "cup.and.saucer.fill", unlock: 10, tier: 1),
+        MixedSpec(id: "mixed.jazz", accent: "#5B3E96", symbol: "music.note", unlock: 11, tier: 2),
+        MixedSpec(id: "mixed.winter", accent: "#3E7EA6", symbol: "snowflake", unlock: 12, tier: 1),
+        MixedSpec(id: "mixed.campfire", accent: "#B54A2A", symbol: "flame.fill", unlock: 13, tier: 2),
+        MixedSpec(id: "mixed.cosmos", accent: "#2E2A6B", symbol: "sparkles", unlock: 14, tier: 3),
+        MixedSpec(id: "mixed.celebration", accent: "#C23B72", symbol: "gift.fill", unlock: 15, tier: 3),
     ]
 
     private static func build() -> [CollectionDef] {

@@ -73,73 +73,6 @@ public struct SolverStep: Sendable, Hashable, CustomStringConvertible {
     }
 }
 
-/// 골프 전용 솔버. 열 최상단 카드만 웨이스트로 걷어낼 수 있고,
-/// 스톡은 한 번만 넘긴다. 카드 35장을 모두 걷으면 승리다.
-private final class GolfSolver {
-    private struct State: Hashable {
-        var columns: [[UInt8]]
-        var waste: UInt8
-        var stock: [UInt8]
-    }
-
-    private let seed: UInt64
-    private let nodeLimit: Int
-    private var nodes = 0
-    private var visited: Set<State> = []
-    private var solved = false
-    private var depth = 0
-
-    init(seed: UInt64, nodeLimit: Int) {
-        self.seed = seed
-        self.nodeLimit = nodeLimit
-    }
-
-    func run() -> SearchResult {
-        let deck = Deck.shuffled(Deck.make(), seed: seed).map(cardCode)
-        var columns = Array(repeating: [UInt8](), count: 7)
-        var index = 0
-        for column in 0..<7 {
-            for _ in 0..<5 {
-                columns[column].append(deck[index])
-                index += 1
-            }
-        }
-        let waste = deck[index]
-        index += 1
-        let stock = Array(deck[index...])
-        search(State(columns: columns, waste: waste, stock: stock), depth: 0)
-        return SearchResult(solved: solved, nodes: nodes, depth: depth)
-    }
-
-    private func search(_ state: State, depth current: Int) {
-        if solved || nodes >= nodeLimit { return }
-        nodes += 1
-        if state.columns.allSatisfy(\.isEmpty) {
-            solved = true
-            depth = current
-            return
-        }
-        guard visited.insert(state).inserted else { return }
-        // 열 → 웨이스트. 랭크가 1 차이 나는 카드만.
-        for column in 0..<7 {
-            guard let top = state.columns[column].last else { continue }
-            guard abs(cardRank(top) - cardRank(state.waste)) == 1 else { continue }
-            var next = state
-            next.columns[column].removeLast()
-            next.waste = top
-            search(next, depth: current + 1)
-            if solved { return }
-        }
-        // 스톡 → 웨이스트. 한 장씩만.
-        if let top = state.stock.last {
-            var next = state
-            next.stock.removeLast()
-            next.waste = top
-            search(next, depth: current + 1)
-        }
-    }
-}
-
 public enum Solvability {
     /// 기본 노드 한도. 감사에서는 시드마다 이 한도 안에 승리가 나와야 한다.
     public static let defaultNodeLimit = 400_000
@@ -169,12 +102,9 @@ public enum Solvability {
             let result = SpiderSolver(seed: seed, options: options,
                                       nodeLimit: nodeLimit).run()
             (solved, nodes, depth) = (result.solved, result.nodes, result.depth)
-        case .golf:
-            let result = GolfSolver(seed: seed, nodeLimit: nodeLimit).run()
-            (solved, nodes, depth) = (result.solved, result.nodes, result.depth)
         case .yukon:
-            // 유콘은 아직 감사 솔버가 없다. 컬렉션 감사 대상에도 넣지 않는다.
-            (solved, nodes, depth) = (false, 0, 0)
+            let result = YukonSolver(seed: seed, nodeLimit: nodeLimit).run()
+            (solved, nodes, depth) = (result.solved, result.nodes, result.depth)
         }
         return SolveReport(solved: solved, nodes: nodes, depth: depth,
                            elapsed: Date().timeIntervalSince(begin))
@@ -206,10 +136,9 @@ public enum Solvability {
         case .spider:
             result = SpiderSolver(seed: seed, options: options,
                                   nodeLimit: nodeLimit, recordSteps: true).run()
-        case .golf:
-            result = GolfSolver(seed: seed, nodeLimit: nodeLimit).run()
         case .yukon:
-            result = SearchResult(solved: false, nodes: 0, depth: 0)
+            result = YukonSolver(seed: seed, nodeLimit: nodeLimit,
+                                 recordSteps: true).run()
         }
         return SolveReport(solved: result.solved, nodes: result.nodes,
                            depth: result.depth,
@@ -1033,6 +962,233 @@ private final class FreeCellSolver {
             i -= 1
         }
         return length
+    }
+}
+
+// MARK: - 유콘
+
+private final class YukonSolver {
+    private struct State: Hashable {
+        var columns: [[UInt8]]
+        var hidden: [UInt8]
+        var foundations: [UInt8]
+    }
+
+    private let seed: UInt64
+    private let nodeLimit: Int
+    private let recordSteps: Bool
+    private var nodes = 0
+    private var visited: Set<State> = []
+    private var bestDepth = 0
+    private var parents: [State: (parent: State, step: SolverStep.Kind)] = [:]
+
+    init(seed: UInt64, nodeLimit: Int, recordSteps: Bool = false) {
+        self.seed = seed
+        self.nodeLimit = nodeLimit
+        self.recordSteps = recordSteps
+    }
+
+    func run() -> SearchResult {
+        let deck = Deck.shuffled(Deck.make(), seed: seed).map(cardCode)
+        var columns = Array(repeating: [UInt8](), count: 7)
+        var hidden = Array(repeating: UInt8(0), count: 7)
+        var index = 0
+        for column in 0..<7 {
+            if column == 0 {
+                columns[0].append(deck[index])
+                index += 1
+            } else {
+                for _ in 0..<column {
+                    columns[column].append(deck[index])
+                    index += 1
+                    hidden[column] += 1
+                }
+                for _ in 0..<5 {
+                    columns[column].append(deck[index])
+                    index += 1
+                }
+            }
+        }
+        let initial = State(columns: columns, hidden: hidden,
+                            foundations: Array(repeating: 0, count: 4))
+        if let steps = bestFirst(initial) {
+            return SearchResult(solved: true, nodes: nodes, depth: bestDepth,
+                                steps: steps)
+        }
+        visited.reserveCapacity(min(nodeLimit, 120_000))
+        var steps: [SolverStep.Kind] = []
+        let solved = dfs(initial, depth: 0, steps: &steps)
+        return SearchResult(solved: solved, nodes: nodes, depth: bestDepth,
+                            steps: solved ? steps.map(SolverStep.init) : [])
+    }
+
+    /// 성공하면 승리 경로(기록을 켠 경우)를, 실패하면 nil을 돌려준다.
+    private func bestFirst(_ initial: State) -> [SolverStep]? {
+        var heap = MaxHeap<(state: State, depth: Int)>()
+        var seen: Set<State> = [initial]
+        heap.push((initial, 0), score: evaluate(initial))
+        var expanded = 0
+        while !heap.isEmpty {
+            guard let (state, depth) = heap.pop() else { break }
+            expanded += 1
+            nodes += 1
+            if expanded > nodeLimit { return nil }
+            if isWon(state) {
+                bestDepth = max(bestDepth, expanded)
+                return path(to: state, from: initial)
+            }
+            for (_, step) in candidateMoves(state) {
+                var next = state
+                apply(step, to: &next)
+                guard seen.insert(next).inserted else { continue }
+                if recordSteps { parents[next] = (state, step) }
+                if isWon(next) {
+                    bestDepth = max(bestDepth, expanded)
+                    return path(to: next, from: initial)
+                }
+                heap.push((next, depth + 1), score: evaluate(next))
+            }
+        }
+        return nil
+    }
+
+    private func path(to goal: State, from initial: State) -> [SolverStep] {
+        guard recordSteps else { return [] }
+        var steps: [SolverStep] = []
+        var cursor = goal
+        while cursor != initial {
+            guard let entry = parents[cursor] else { return [] }
+            steps.append(SolverStep(entry.step))
+            cursor = entry.parent
+        }
+        return steps.reversed()
+    }
+
+    private func evaluate(_ state: State) -> Int {
+        var score = state.foundations.reduce(0) { $0 + Int($1) } * 10_000
+        let hiddenTotal = state.hidden.reduce(0) { $0 + Int($1) }
+        score -= hiddenTotal * 900
+        // 앞면 카드가 파운데이션에 바로 올라갈 수 있으면 가점.
+        for c in 0..<7 {
+            guard let top = state.columns[c].last else { continue }
+            let suit = cardSuit(top)
+            if Int(state.foundations[suit]) + 1 == cardRank(top) {
+                score += 40
+            }
+        }
+        // 아래 카드가 윗 카드보다 큰 앞면 카드가 노출될수록 진전.
+        for column in state.columns {
+            guard column.count > 1 else { continue }
+            for i in 0..<(column.count - 1) {
+                let lower = column[i]
+                let upper = column[i + 1]
+                if cardRank(lower) == cardRank(upper) + 1,
+                   cardIsRed(lower) != cardIsRed(upper) {
+                    score += 3
+                }
+            }
+        }
+        return score
+    }
+
+    private func isWon(_ state: State) -> Bool {
+        state.foundations.allSatisfy { $0 == 13 }
+    }
+
+    private func faceUpCount(_ state: State, _ column: Int) -> Int {
+        max(0, state.columns[column].count - Int(state.hidden[column]))
+    }
+
+    private func dfs(_ state: State, depth: Int,
+                     steps: inout [SolverStep.Kind]) -> Bool {
+        if isWon(state) {
+            bestDepth = max(bestDepth, depth)
+            return true
+        }
+        nodes += 1
+        if nodes > nodeLimit { return false }
+        if depth > 300 { return false }
+        if !visited.insert(state).inserted { return false }
+        if depth > bestDepth { bestDepth = depth }
+
+        for move in candidateMoves(state) {
+            var next = state
+            apply(move.step, to: &next)
+            steps.append(move.step)
+            if dfs(next, depth: depth + 1, steps: &steps) { return true }
+            steps.removeLast()
+        }
+        return false
+    }
+
+    private func apply(_ step: SolverStep.Kind, to state: inout State) {
+        switch step {
+        case .columnToFoundation(let column, let foundation):
+            state.columns[column].removeLast()
+            state.foundations[foundation] += 1
+        case .columnToColumn(let from, let count, let to):
+            let run = Array(state.columns[from].suffix(count))
+            state.columns[from].removeLast(count)
+            state.columns[to].append(contentsOf: run)
+            flipIfNeeded(&state, column: from)
+        default:
+            break
+        }
+    }
+
+    private func candidateMoves(_ state: State) -> [(score: Int, step: SolverStep.Kind)] {
+        var moves: [(score: Int, step: SolverStep.Kind)] = []
+
+        // 1) 파운데이션.
+        for c in 0..<7 {
+            guard let top = state.columns[c].last else { continue }
+            let suit = cardSuit(top)
+            guard Int(state.foundations[suit]) + 1 == cardRank(top) else { continue }
+            moves.append((1000, .columnToFoundation(column: c, foundation: suit)))
+        }
+
+        // 2) 열 → 열. 앞면 카드 어디서든 그 위 전부를 옮길 수 있다.
+        //    뒤집힌 카드를 드러내는 수를 가장 높게 친다.
+        for from in 0..<7 {
+            let column = state.columns[from]
+            let hidden = Int(state.hidden[from])
+            guard column.count > hidden else { continue }
+            for start in hidden..<column.count {
+                let count = column.count - start
+                let first = column[start]
+                for to in 0..<7 where to != from {
+                    let dest = state.columns[to]
+                    if dest.isEmpty {
+                        // 앞면 열 전체를 빈 열로 옮기는 무의미한 수는 뺀다.
+                        if start == 0 { continue }
+                    } else {
+                        guard let top = dest.last,
+                              cardRank(top) == cardRank(first) + 1,
+                              cardIsRed(top) != cardIsRed(first) else { continue }
+                    }
+                    let reveal = state.hidden[from] > 0 && start == hidden
+                    let empty = dest.isEmpty
+                    var score = (reveal ? 600 : 0) + (empty ? -40 : 40)
+                    if count == 1 { score += 20 }
+                    if count > 1 { score -= count }
+                    // 옮긴 카드가 다음에 파운데이션으로 갈 수 있으면 가점.
+                    if Int(state.foundations[cardSuit(first)]) + 1 == cardRank(first) {
+                        score += 100
+                    }
+                    moves.append((score, .columnToColumn(from: from, count: count, to: to)))
+                }
+            }
+        }
+        moves.sort { $0.score > $1.score }
+        return moves
+    }
+
+    private func flipIfNeeded(_ state: inout State, column: Int) {
+        let remaining = state.columns[column].count
+        guard state.hidden[column] > 0, remaining == Int(state.hidden[column]) else {
+            return
+        }
+        state.hidden[column] -= 1
     }
 }
 

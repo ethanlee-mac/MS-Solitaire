@@ -115,13 +115,18 @@ public enum Deck {
 
 // MARK: - 게임 종류·옵션
 
-public enum GameKind: String, CaseIterable, Codable, Sendable {
+/// 제거된 게임 종류의 저장 값을 만났을 때의 오류. 호출부가 조용히 무시하도록 구분한다.
+public struct UnsupportedGameKindError: Error, Equatable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+}
+
+public enum GameKind: String, CaseIterable, Sendable {
     case klondike
     case freeCell
     case spider
     case pyramid
     case triPeaks
-    case golf
     case yukon
 
     /// 로컬라이즈 키.
@@ -132,7 +137,6 @@ public enum GameKind: String, CaseIterable, Codable, Sendable {
         case .spider: return "game.spider"
         case .pyramid: return "game.pyramid"
         case .triPeaks: return "game.tripeaks"
-        case .golf: return "game.golf"
         case .yukon: return "game.yukon"
         }
     }
@@ -144,9 +148,24 @@ public enum GameKind: String, CaseIterable, Codable, Sendable {
         case .spider: return "game.spider.sub"
         case .pyramid: return "game.pyramid.sub"
         case .triPeaks: return "game.tripeaks.sub"
-        case .golf: return "game.golf.sub"
         case .yukon: return "game.yukon.sub"
         }
+    }
+}
+
+extension GameKind: Codable {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        guard let kind = GameKind(rawValue: raw) else {
+            throw UnsupportedGameKindError(rawValue: raw)
+        }
+        self = kind
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 

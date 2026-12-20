@@ -430,65 +430,118 @@ struct PuzzleDef: Identifiable, Equatable, Sendable {
 
 enum PuzzleCatalog {
     static let perGame = 3
+    static let seedsPerGame = 8
 
     /// 기준 이동 수(par). `swift run MS-Solitaire --audit-puzzles --depth-penalty 100`로
     /// 실제 엔진 재생 승리를 확인한 경로에 15% 이상 여유를 더해 5단위로 올림했다.
-    /// 실측(감점 100) — 클론다이크 134·140·182 · 프리셀 135·108·193 ·
-    /// 스파이더 140·177·228 · 피라미드 52·53·56 · 트라이픽스 51·49·43.
-    /// 시드·옵션을 바꾸면 감사로 다시 맞춘다.
+    /// 노드 한도에 걸린 klondike#3/#4는 depthPenalty 0 재시도 경로로 실측했다.
+    /// 표는 게임별 검증 시드 `game.<kind>#0..#7` 순서다(컬렉션이 없는 유콘은
+    /// `puzzle|yukon|0..#7` 고정 시드). 시드·옵션을 바꾸면 감사로 다시 맞춘다.
     private static let pars: [GameKind: [Int]] = [
-        .klondike: [155, 165, 210],
-        .freeCell: [160, 125, 225],
-        .spider: [165, 205, 265],
-        .pyramid: [60, 65, 65],
-        .triPeaks: [60, 60, 50],
+        .klondike: [155, 165, 210, 175, 190, 145, 190, 175],
+        .freeCell: [160, 125, 225, 390, 140, 125, 155, 145],
+        .spider: [165, 205, 265, 165, 200, 395, 160, 265],
+        .pyramid: [60, 65, 65, 45, 75, 50, 60, 70],
+        .triPeaks: [60, 60, 50, 60, 60, 60, 55, 55],
+        .yukon: [125, 130, 120, 120, 115, 115, 120, 115],
     ]
 
-    static let all: [PuzzleDef] = build()
+    /// 주차마다 게임별로 다른 3개 시드를 고르기 위한 게임별 고정 오프셋.
+    private static let kindOffsets: [GameKind: Int] = Dictionary(uniqueKeysWithValues:
+        GameKind.allCases.map {
+            ($0, Int(DailyClock.seed("puzzle-week|\($0.rawValue)") % UInt64(seedsPerGame)))
+        })
 
-    private static func build() -> [PuzzleDef] {
-        GameKind.core.flatMap { kind -> [PuzzleDef] in
-            let par = pars[kind] ?? [100, 90, 80]
-            return (0..<perGame).map { index in
+    /// 월요일 시작 주차 번호. 7일마다 1씩 증가한다.
+    static func weekOrdinal(weekStart: String) -> Int {
+        DailyClock.dayOrdinal(weekStart) / 7
+    }
+
+    /// 주차·게임·슬롯(0..<3)으로 8개 검증 시드 중 하나를 고른다.
+    static func seedIndex(kind: GameKind, slot: Int, weekStart: String) -> Int {
+        let base = weekOrdinal(weekStart: weekStart) * perGame
+            + (kindOffsets[kind] ?? 0) + slot
+        let wrapped = base % seedsPerGame
+        return wrapped < 0 ? wrapped + seedsPerGame : wrapped
+    }
+
+    static func all(weekStart: String) -> [PuzzleDef] {
+        GameKind.allCases.flatMap { kind -> [PuzzleDef] in
+            let par = pars[kind] ?? []
+            return (0..<perGame).map { slot in
+                let seedIndex = seedIndex(kind: kind, slot: slot, weekStart: weekStart)
                 let verified = CollectionCatalog.challenge(
-                    id: "game.\(kind.rawValue)#\(index)")?.challenge
+                    id: "game.\(kind.rawValue)#\(seedIndex)")?.challenge
                 let seed = verified?.seed
-                    ?? DailyClock.seed("puzzle|\(kind.rawValue)|\(index)")
-                return PuzzleDef(id: "puzzle.\(kind.rawValue)#\(index)",
+                    ?? DailyClock.seed("puzzle|\(kind.rawValue)|\(seedIndex)")
+                return PuzzleDef(id: "puzzle.\(kind.rawValue)#\(slot)",
                                  kind: kind,
                                  seed: seed,
                                  options: verified?.options ?? .standard,
-                                 parMoves: par[min(index, par.count - 1)],
-                                 tier: min(3, index),
-                                 number: index + 1)
+                                 parMoves: par.indices.contains(seedIndex)
+                                     ? par[seedIndex] : (par.last ?? 100),
+                                 tier: min(3, slot),
+                                 number: slot + 1)
             }
         }
     }
 
-    private static let index: [String: PuzzleDef] = {
-        Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-    }()
+    static func puzzle(id: String, weekStart: String) -> PuzzleDef? {
+        all(weekStart: weekStart).first { $0.id == id }
+    }
 
-    static func puzzle(id: String) -> PuzzleDef? { index[id] }
+    static func puzzles(for kind: GameKind, weekStart: String) -> [PuzzleDef] {
+        all(weekStart: weekStart).filter { $0.kind == kind }
+    }
 
-    static func puzzles(for kind: GameKind) -> [PuzzleDef] {
-        all.filter { $0.kind == kind }
+    /// `--audit-puzzles`: 게임별 검증 시드 8개 전부의 par를 실측하기 위한 목록.
+    static var auditDefs: [PuzzleDef] {
+        GameKind.allCases.flatMap { kind -> [PuzzleDef] in
+            let par = pars[kind] ?? []
+            return (0..<seedsPerGame).map { seedIndex in
+                let verified = CollectionCatalog.challenge(
+                    id: "game.\(kind.rawValue)#\(seedIndex)")?.challenge
+                let seed = verified?.seed
+                    ?? DailyClock.seed("puzzle|\(kind.rawValue)|\(seedIndex)")
+                return PuzzleDef(id: "audit.\(kind.rawValue)#\(seedIndex)",
+                                 kind: kind,
+                                 seed: seed,
+                                 options: verified?.options ?? .standard,
+                                 parMoves: par.indices.contains(seedIndex)
+                                     ? par[seedIndex] : (par.last ?? 100),
+                                 tier: 0,
+                                 number: seedIndex + 1)
+            }
+        }
     }
 }
 
 struct PuzzleState: Codable, Equatable, Sendable {
     var results: [String: DailyResult] = [:]
+    /// 결과가 속한 주의 월요일. 주가 바뀌면 결과를 비운다.
+    var weekStart: String?
 
-    init() {}
+    init(weekStart: String? = nil) {
+        self.weekStart = weekStart
+    }
 
     private enum CodingKeys: String, CodingKey {
         case results
+        case weekStart
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         results = try c.decodeIfPresent([String: DailyResult].self,
                                         forKey: .results) ?? [:]
+        weekStart = try c.decodeIfPresent(String.self, forKey: .weekStart)
+    }
+
+    /// 현재 주차로 맞춘다. 이전 주차(또는 주차 기록이 없는 구버전) 결과는 버린다.
+    mutating func sync(weekStart: String) {
+        guard self.weekStart != weekStart else { return }
+        results = [:]
+        self.weekStart = weekStart
     }
 
     func result(id: String) -> DailyResult? { results[id] }

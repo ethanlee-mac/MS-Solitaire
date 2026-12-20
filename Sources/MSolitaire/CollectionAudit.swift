@@ -30,7 +30,6 @@ enum CollectionAudit {
         case .klondike: return 250_000
         case .freeCell: return 160_000
         case .spider: return 300_000
-        case .golf: return 80_000
         case .yukon: return 250_000
         }
     }
@@ -41,7 +40,6 @@ enum CollectionAudit {
         case .spider: return 96
         case .pyramid: return 96
         case .triPeaks: return 96
-        case .golf: return 96
         case .yukon: return 96
         }
     }
@@ -138,32 +136,72 @@ enum CollectionAudit {
         if args.contains("--audit-puzzles") {
             let penalty = args.firstIndex(of: "--depth-penalty").flatMap { i in
                 i + 1 < args.count ? Int(args[i + 1]) : nil
-            } ?? 0
-            return auditPuzzles(depthPenalty: penalty)
+            } ?? 100
+            let limit = args.firstIndex(of: "--node-limit").flatMap { i in
+                i + 1 < args.count ? Int(args[i + 1]) : nil
+            } ?? 1_000_000
+            let only = args.firstIndex(of: "--only").flatMap { i in
+                i + 1 < args.count ? args[i + 1] : nil
+            }
+            return auditPuzzles(depthPenalty: penalty, nodeLimit: limit, only: only)
         }
         if args.contains("--audit-goals") {
             let penalty = args.firstIndex(of: "--depth-penalty").flatMap { i in
                 i + 1 < args.count ? Int(args[i + 1]) : nil
-            } ?? 0
+            } ?? 100
             return auditGoals(depthPenalty: penalty)
         }
-        if let index = args.firstIndex(of: "--audit-collections"), index + 1 < args.count {
+        if args.contains("--audit-collections") {
             // 종류를 골라 감사한다. 예: --audit-collections pyramid,triPeaks
-            let kinds = Set(args[index + 1].split(separator: ",")
-                .compactMap { GameKind(rawValue: String($0)) })
-            if !kinds.isEmpty { return audit(kinds: kinds) }
+            // `--only <부분 문자열>`로 컬렉션·도전 id를 좁힐 수 있다.
+            let index = args.firstIndex(of: "--audit-collections")!
+            var kinds = Set<GameKind>()
+            if index + 1 < args.count, !args[index + 1].hasPrefix("--") {
+                kinds = Set(args[index + 1].split(separator: ",")
+                    .compactMap { GameKind(rawValue: String($0)) })
+            }
+            let only = args.firstIndex(of: "--only").flatMap { i in
+                i + 1 < args.count ? args[i + 1] : nil
+            }
+            if !kinds.isEmpty || only != nil {
+                return audit(kinds: kinds.isEmpty ? nil : kinds, only: only)
+            }
         }
         return audit()
     }
 
     // MARK: 퍼즐 재생 감사
 
+    /// `--audit-puzzles`/`--audit-goals` 공통: 감사 기본 depthPenalty로 풀고,
+    /// 노드 한도에 걸리면 depthPenalty 0으로 한 번 더 시도한다(klondike#3/#4 등).
+    private static func auditSolve(kind: GameKind, seed: UInt64,
+                                   options: GameOptions, nodeLimit: Int,
+                                   depthPenalty: Int) -> (report: SolveReport, usedPenalty: Int) {
+        var report = Solvability.solveWithSteps(kind: kind, seed: seed,
+                                                options: options,
+                                                nodeLimit: nodeLimit,
+                                                depthPenalty: depthPenalty)
+        var usedPenalty = depthPenalty
+        if (!report.solved || report.steps.isEmpty), depthPenalty != 0 {
+            report = Solvability.solveWithSteps(kind: kind, seed: seed,
+                                                options: options,
+                                                nodeLimit: nodeLimit,
+                                                depthPenalty: 0)
+            usedPenalty = 0
+        }
+        return (report, usedPenalty)
+    }
+
     /// 퍼즐 시드가 실제 엔진에서 풀리는지 확인한다. 솔버가 찾은 이동을
     /// 해당 게임 엔진에 그대로 재생해 승리·이동 수·par 달성 가능성을 본다.
-    private static func auditPuzzles(depthPenalty: Int = 0) -> Int32 {
+    private static func auditPuzzles(depthPenalty: Int = 100,
+                                     nodeLimit: Int = 1_000_000,
+                                     only: String? = nil) -> Int32 {
         setvbuf(stdout, nil, _IONBF, 0)
-        let puzzles = PuzzleCatalog.all
-        print("PUZZLE AUDIT — \(puzzles.count) puzzles, depthPenalty \(depthPenalty)")
+        let all = PuzzleCatalog.auditDefs
+        let puzzles = only.map { text in all.filter { $0.id.contains(text) } } ?? all
+        print("PUZZLE AUDIT — \(puzzles.count) puzzles, depthPenalty \(depthPenalty), "
+            + "nodeLimit \(nodeLimit)")
         var failures = 0
         var replayable = 0
 
@@ -171,11 +209,11 @@ enum CollectionAudit {
             let label = String(format: "[%2d/%2d] %-22@", index + 1,
                                puzzles.count, puzzle.id as NSString)
             let begin = Date()
-            let report = Solvability.solveWithSteps(kind: puzzle.kind,
-                                                    seed: puzzle.seed,
-                                                    options: puzzle.options,
-                                                    nodeLimit: 1_000_000,
-                                                    depthPenalty: depthPenalty)
+            let solved = auditSolve(kind: puzzle.kind, seed: puzzle.seed,
+                                    options: puzzle.options, nodeLimit: nodeLimit,
+                                    depthPenalty: depthPenalty)
+            let report = solved.report
+            let fellBack = solved.usedPenalty != depthPenalty
             let seconds = Date().timeIntervalSince(begin)
             guard report.solved, !report.steps.isEmpty else {
                 failures += 1
@@ -195,7 +233,8 @@ enum CollectionAudit {
                 let slack = puzzle.parMoves - game.moves
                 print("\(label) WIN moves \(game.moves) / par \(puzzle.parMoves) "
                     + "(\(slack >= 0 ? "+" : "")\(slack)) "
-                    + "nodes \(report.nodes) \(String(format: "%.2fs", seconds))")
+                    + "nodes \(report.nodes) \(String(format: "%.2fs", seconds))"
+                    + (fellBack ? " [fallback depthPenalty 0]" : ""))
                 print("\(label)      \(histogram(report.steps))")
             }
             if !parOK, error == nil {
@@ -213,7 +252,7 @@ enum CollectionAudit {
 
     /// 컬렉션 목표 중 `.moves`가 붙은 판만 솔버 경로를 실제 엔진에 재생해
     /// 목표 이동 수가 승리 경로보다 낮지 않은지 확인한다.
-    private static func auditGoals(depthPenalty: Int = 0) -> Int32 {
+    private static func auditGoals(depthPenalty: Int = 100) -> Int32 {
         setvbuf(stdout, nil, _IONBF, 0)
         var entries: [(challenge: CollectionChallengeDef, limit: Int)] = []
         for collection in CollectionCatalog.all {
@@ -235,11 +274,11 @@ enum CollectionAudit {
             let label = String(format: "[%2d/%2d] %-22@", index + 1,
                                entries.count, challenge.id as NSString)
             let begin = Date()
-            let report = Solvability.solveWithSteps(kind: challenge.kind,
-                                                    seed: challenge.seed,
-                                                    options: challenge.options,
-                                                    nodeLimit: 1_000_000,
-                                                    depthPenalty: depthPenalty)
+            let solved = auditSolve(kind: challenge.kind, seed: challenge.seed,
+                                    options: challenge.options, nodeLimit: 1_000_000,
+                                    depthPenalty: depthPenalty)
+            let report = solved.report
+            let fellBack = solved.usedPenalty != depthPenalty
             let seconds = Date().timeIntervalSince(begin)
             guard report.solved, !report.steps.isEmpty else {
                 failures += 1
@@ -257,7 +296,8 @@ enum CollectionAudit {
                 let slack = entry.limit - game.moves
                 print("\(label) WIN moves \(game.moves) / goal \(entry.limit) "
                     + "(\(slack >= 0 ? "+" : "")\(slack)) "
-                    + "nodes \(report.nodes) \(String(format: "%.2fs", seconds))")
+                    + "nodes \(report.nodes) \(String(format: "%.2fs", seconds))"
+                    + (fellBack ? " [fallback depthPenalty 0]" : ""))
                 print("\(label)      \(histogram(report.steps))")
                 if game.moves > entry.limit {
                     print("\(label) WARN goal \(entry.limit) < 해답 \(game.moves)")
@@ -460,10 +500,14 @@ enum CollectionAudit {
 
     // MARK: 본 감사
 
-    private static func audit(kinds: Set<GameKind>? = nil) -> Int32 {
+    private static func audit(kinds: Set<GameKind>? = nil, only: String? = nil) -> Int32 {
         setvbuf(stdout, nil, _IONBF, 0)
-        let challenges = CollectionCatalog.all.flatMap(\.challenges)
-            .filter { kinds?.contains($0.kind) ?? true }
+        let challenges = CollectionCatalog.all.flatMap { collection in
+            collection.challenges.map { (collection.id, $0) }
+        }
+        .filter { kinds?.contains($0.1.kind) ?? true }
+        .filter { only == nil || $0.0.contains(only!) || $0.1.id.contains(only!) }
+        .map(\.1)
         print("COLLECTION AUDIT — \(challenges.count) challenges")
         var entries: [Entry] = []
         var usedSeeds = Set<UInt64>()

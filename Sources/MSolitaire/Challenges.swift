@@ -250,8 +250,6 @@ struct DailyChallenge: Equatable, Sendable {
             baseScore = 250; step = 100; baseTime = 240; baseMoves = 40
         case .triPeaks:
             baseScore = 200; step = 60; baseTime = 240; baseMoves = 60
-        case .golf:
-            baseScore = 250; step = 50; baseTime = 240; baseMoves = 45
         case .yukon:
             baseScore = 500; step = 100; baseTime = 360; baseMoves = 120
         }
@@ -313,14 +311,17 @@ struct DailyEvent: Equatable, Sendable {
 
         var options = kind.defaultOptions
         var ruleKey = "event.rule.standard"
+        // 게임 종류가 6개라 `ordinal`만 쓰면 같은 게임이 늘 같은 패리티·나머지에 걸린다.
+        // 종류 순환이 한 바퀴 돌 때마다(=같은 게임의 다음 등장마다) 규칙을 바꾼다.
+        let occurrence = ordinal / count
         switch kind {
         case .klondike:
-            options = GameOptions(klondikeDraw: ordinal % 2 == 0 ? 3 : 1,
+            options = GameOptions(klondikeDraw: occurrence % 2 == 0 ? 3 : 1,
                                   spiderSuits: 1)
             ruleKey = options.klondikeDraw == 3 ? "event.rule.klondike3"
                                                : "event.rule.klondike1"
         case .spider:
-            let suits = [2, 4, 1][((ordinal % 3) + 3) % 3]
+            let suits = [2, 4, 1][((occurrence % 3) + 3) % 3]
             options = GameOptions(klondikeDraw: 1, spiderSuits: suits)
             ruleKey = suits == 2 ? "event.rule.spider2"
                                 : (suits == 4 ? "event.rule.spider4" : "event.rule.standard")
@@ -445,14 +446,24 @@ struct DailyState: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        daily = try container.decodeIfPresent([String: DailyResult].self, forKey: .daily) ?? [:]
+        let rawDaily = try container.decodeIfPresent([String: DailyResult].self, forKey: .daily) ?? [:]
         events = try container.decodeIfPresent([String: DailyResult].self, forKey: .events) ?? [:]
-        treasures = try container.decodeIfPresent([String: Bool].self, forKey: .treasures) ?? [:]
+        let rawTreasures = try container.decodeIfPresent([String: Bool].self,
+                                                         forKey: .treasures) ?? [:]
+        // 키 끝의 게임 종류(`yyyy-MM-dd|kind`)가 사라진 게임이면 버린다.
+        daily = rawDaily.filter { Self.hasKnownKind($0.key) }
+        treasures = rawTreasures.filter { Self.hasKnownKind($0.key) }
         twists = try container.decodeIfPresent([String: Bool].self, forKey: .twists) ?? [:]
         missions = try container.decodeIfPresent([String: MissionDay].self,
                                                  forKey: .missions) ?? [:]
         missionRewardDays = try container.decodeIfPresent(Set<String>.self,
                                                           forKey: .missionRewardDays) ?? []
+    }
+
+    private static func hasKnownKind(_ key: String) -> Bool {
+        guard let bar = key.lastIndex(of: "|") else { return false }
+        let kind = String(key[key.index(after: bar)...])
+        return GameKind(rawValue: kind) != nil
     }
 
     static func key(day: String, kind: GameKind) -> String {

@@ -1,5 +1,5 @@
 "app.title" = "MS-Solitaire";
-"app.tagline" = "Seven classic solitaire games";
+"app.tagline" = "Six classic solitaire games";
 
 "game.klondike" = "Klondike";
 "game.klondike.sub" = "Draw one or three";
@@ -11,8 +11,6 @@
 "game.pyramid.sub" = "Pairs add up to 13";
 "game.tripeaks" = "TriPeaks";
 "game.tripeaks.sub" = "Clear three peaks";
-"game.golf" = "Golf";
-"game.golf.sub" = "One rank at a time";
 "game.yukon" = "Yukon";
 "game.yukon.sub" = "Move whole runs";
 
@@ -115,7 +113,7 @@
 "settings.play" = "Play";
 "settings.automove" = "Auto-move";
 "settings.autofinish" = "Auto-clear when the deal is won";
-"settings.play.note" = "Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. In Golf it collects the only legal card when the stock is empty. Auto-clear finishes a winnable endgame (rearranging tableau cards in Yukon; chaining waste moves in Golf) automatically.";
+"settings.play.note" = "Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon) automatically.";
 "settings.appearance" = "Appearance";
 "settings.table" = "Table";
 "settings.cardback" = "Card back";
@@ -162,7 +160,7 @@
 "variant.spider.4" = "4 suits";
 
 "help.title" = "How to Play";
-"help.intro" = "All seven games follow the standard Microsoft Solitaire Collection rules.";
+"help.intro" = "All six games follow the standard Microsoft Solitaire Collection rules.";
 "help.klondike.title" = "Klondike";
 "help.klondike.body" = "Build four foundations from Ace to King. In the tableau, stack cards downward in alternating colors. A King may move to an empty column. Turn the stock; when it runs out, the waste recycles.";
 "help.freecell.title" = "FreeCell";
@@ -173,8 +171,6 @@
 "help.pyramid.body" = "Remove pairs that add up to 13. A King is removed alone. You can use uncovered cards, the top of the waste, and the top of the stock. The stock top can pair with the waste top too (select the other card first, then tap the stock). You get three passes through the stock.";
 "help.tripeaks.title" = "TriPeaks";
 "help.tripeaks.body" = "Clear a card one rank above or below the waste. King and Ace connect. You get one pass through the stock, and longer streaks score more.";
-"help.golf.title" = "Golf";
-"help.golf.body" = "Seven columns of five cards are all face up. Move the bottom card of any column onto the waste when it is one rank above or below the waste card. Suits do not matter. A Queen can go on a King and a Two on an Ace, but King and Ace do not connect. You get one pass through the stock. The round ends when the stock is empty and no column can be cleared.";
 "help.yukon.title" = "Yukon";
 "help.yukon.body" = "Move any face-up card and the cards on top of it onto a card one rank higher of the opposite color. Any card can go into an empty column. There is no stock: the four foundations build from Ace to King.";
 "help.daily.title" = "Daily Challenges & Star Club";
@@ -182,7 +178,7 @@
 "help.collections.title" = "Collections";
 "help.collections.body" = "Each game collection holds eight fixed deals, and each mixed collection holds five deals across all games. Challenges are replayable and keep your best result: beat a deal for its crown, and every goal you meet adds a star. Mixed collections unlock as your Star Club level rises.";
 "help.auto.title" = "Auto-move & auto-clear";
-"help.auto.body" = "Both are on by default in Settings > Play. Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon, and in Golf it collects the only legal card when the stock is empty. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon and waste chains in Golf) automatically.";
+"help.auto.body" = "Both are on by default in Settings > Play. Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon) automatically.";
 "help.adventure.title" = "Adventure: weekly, season, album, puzzles";
 "help.adventure.body" = "The weekly expedition is a five-stage relay across all games with two lives; win every stage to open a chest worth 1–3 stars. Each month's daily and weekly stars earn season XP for claimable bonus stars. Every win unlocks one card in the 52-card album. The puzzle lab replays fixed deals with a par move count.";
 "help.shortcuts" = "⌘1–⌘5 switch games · ⌘N new game · ⌘R restart deal · ⌘Z undo · ⇧⌘H hint · ⌘D daily · ⇧⌘S Star Club · ⌘J adventure · ⇧⌘C collections";
@@ -365,6 +361,22 @@
 "collection.mixed.worldTour.sub" = "Five games, five cities";
 "collection.mixed.xbox20" = "Xbox 20th Anniversary";
 "collection.mixed.xbox20.sub" = "Twenty years of Xbox";
+"collection.mixed.dawn" = "Dawn";
+"collection.mixed.dawn.sub" = "A fresh start with five games";
+"collection.mixed.garden" = "Garden";
+"collection.mixed.garden.sub" = "Green felt and quiet mornings";
+"collection.mixed.cafe" = "Café";
+"collection.mixed.cafe.sub" = "A cup of coffee between deals";
+"collection.mixed.jazz" = "Jazz Lounge";
+"collection.mixed.jazz.sub" = "Slow nights and smooth moves";
+"collection.mixed.winter" = "Winter";
+"collection.mixed.winter.sub" = "Five games in the snow";
+"collection.mixed.campfire" = "Campfire";
+"collection.mixed.campfire.sub" = "Warm hands, warm deals";
+"collection.mixed.cosmos" = "Cosmos";
+"collection.mixed.cosmos.sub" = "A journey among the stars";
+"collection.mixed.celebration" = "Celebration";
+"collection.mixed.celebration.sub" = "A festival of five games";
 "badge.unlocked" = "Badge unlocked";
 "badge.cat.win" = "Wins";
 "badge.cat.daily" = "Daily";
@@ -388,7 +400,7 @@
 "badge.wins.100.title" = "Century Club";
 "badge.wins.100.detail" = "Win 100 deals.";
 "badge.win.all.title" = "Grand Tour";
-"badge.win.all.detail" = "Win a deal in all seven games.";
+"badge.win.all.detail" = "Win a deal in all six games.";
 "badge.daily.first.title" = "Daily Regular";
 "badge.daily.first.detail" = "Play one daily challenge.";
 "badge.daily.win.title" = "Daily Victor";
@@ -539,9 +551,10 @@
 "album.locked" = "Not collected yet";
 "album.gained" = "Album · %@";
 "puzzle.title" = "Puzzle lab";
-"puzzle.rule" = "Fixed deals with a par move count. Win within par without hints for all three stars.";
+"puzzle.rule" = "Weekly rotating deals with a par move count. Win within par without hints for all three stars.";
 "puzzle.solved" = "%d/%d solved";
 "puzzle.par.count" = "%d par clears";
+"puzzle.week" = "Week of %@";
 "puzzle.number" = "Puzzle %d";
 "puzzle.name" = "%@ puzzle %d";
 "puzzle.par" = "Par %d";
@@ -577,7 +590,7 @@
 "daily.legend.none" = "Not played";
 "daily.legend.fill" = "Gold fill = all cleared · Red fill = all failed";
 "daily.history.label" = "Last 7 days";
-"daily.history.legend" = "Top bar = today's 7 games · row bars = last 7 days (gold = won, red = failed, gray = not played)";
+"daily.history.legend" = "Top bar = today's 6 games · row bars = last 7 days (gold = won, red = failed, gray = not played)";
 
 "journey.tab.retry" = "Retry";
 

@@ -186,7 +186,7 @@ enum RetryCatalog {
         var items: [RetryItem] = []
         items.append(contentsOf: dailyItems(daily: daily, today: today))
         items.append(contentsOf: collectionItems(collections))
-        items.append(contentsOf: puzzleItems(puzzles))
+        items.append(contentsOf: puzzleItems(puzzles, weekStart: weekStart))
         if let weekly = weeklyItem(run: weeklyRun, weekStart: weekStart) {
             items.append(weekly)
         }
@@ -312,10 +312,10 @@ enum RetryCatalog {
 
     // MARK: 퍼즐
 
-    private static func puzzleItems(_ puzzles: PuzzleState) -> [RetryItem] {
+    private static func puzzleItems(_ puzzles: PuzzleState, weekStart: String) -> [RetryItem] {
         var items: [RetryItem] = []
 
-        for puzzle in PuzzleCatalog.all {
+        for puzzle in PuzzleCatalog.all(weekStart: weekStart) {
             guard let result = puzzles.result(id: puzzle.id) else { continue }
             guard needsRetry(result, goalCount: puzzle.goals.count) else { continue }
             items.append(RetryItem(
