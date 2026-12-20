@@ -6,7 +6,7 @@ Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기�
 Swift 6 + SwiftUI `Canvas` + SwiftPM으로 만들었고 외부 런타임 의존이 없습니다.
 모든 판·도전·컬렉션은 기기에서 생성하며, Microsoft 에셋·계정·온라인 서비스를 사용하지 않습니다.
 
-**링크:** [랜딩 페이지](docs/index.html) · [GitHub 저장소](https://github.com/ethanlee-mac/MS-Solitaire) · [릴리스](https://github.com/ethanlee-mac/MS-Solitaire/releases)
+**링크:** [랜딩 페이지](https://ethanlee-mac.github.io/MS-Solitaire/) · [GitHub 저장소](https://github.com/ethanlee-mac/MS-Solitaire) · [릴리스](https://github.com/ethanlee-mac/MS-Solitaire/releases)
 
 ## 스크린샷
 
@@ -17,7 +17,8 @@ Swift 6 + SwiftUI `Canvas` + SwiftPM으로 만들었고 외부 런타임 의존�
 | ![보드](docs/landing/board.png) | ![설정](docs/landing/settings.png) | ![도움말](docs/landing/help.png) | ![아이콘](docs/landing/icon.png) |
 
 설정과 도움말에서 GitHub 저장소로 바로 이동할 수 있습니다. 영·한 전환을 지원하는 정적 랜딩 페이지는
-[`docs/index.html`](docs/index.html)에 있습니다.
+[ethanlee-mac.github.io/MS-Solitaire](https://ethanlee-mac.github.io/MS-Solitaire/)(소스: `docs/index.html`)에
+공개되어 있습니다.
 
 ## 게임
 

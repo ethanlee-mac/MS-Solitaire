@@ -297,6 +297,8 @@
 - **랜딩 페이지**: `docs/index.html` 하나로 된 정적 HTML+CSS+소량 JS. 외부 런타임·외부 폰트를 쓰지 않는다.
   초록 펠트 그라디언트 배경, 금색 선·버튼, 상단 바에는 앱 아이콘과 섹션 이동·언어 전환을 둔다.
   스크린샷 5장(`play`·`board`·`settings`·`help`·`icon`)은 `docs/landing/*.png` 상대 경로로 읽는다.
+- **공개**: `main`의 `/docs` 폴더를 GitHub Pages로 게시한다 → `https://ethanlee-mac.github.io/MS-Solitaire/`.
+  저장소 홈페이지·README 링크도 이 주소를 쓴다.
 - **언어 전환**: 오른쪽 위 `한국어`/`EN` 버튼이 `data-en`·`data-ko`가 붙은 요소의 글자를 바꾸고
   `localStorage["ms-solitaire-lang"]`에 기억한다. 저장값이 없으면 시스템 언어가 한국어일 때만 한국어로 연다.
 - **배포 안내**: GitHub Releases와 직접 빌드·`~/Applications/MS-Solitaire.app` 패키징만 안내한다.
