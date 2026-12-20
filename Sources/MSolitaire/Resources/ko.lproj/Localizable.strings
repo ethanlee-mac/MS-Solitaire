@@ -125,7 +125,8 @@
 "settings.reset.stats" = "통계 초기화";
 "settings.reset.progress" = "진행 초기화";
 "settings.appearance.note" = "더 많은 탁자와 카드 뒷면은 별 클럽에서 열립니다.";
-"settings.about" = "MS-Solitaire 0.4.1 · macOS 14+";
+"settings.about" = "MS-Solitaire 0.8.2 · macOS 14+";
+"settings.github" = "GitHub 저장소";
 
 "theme.green" = "클래식 초록";
 "theme.blue" = "파란 탁자";
@@ -182,6 +183,7 @@
 "help.adventure.title" = "모험: 주간·시즌·앨범·퍼즐";
 "help.adventure.body" = "주간 원정대는 다섯 게임을 잇는 5단계 릴레이로, 목숨은 2개입니다. 모든 단계를 이기면 별 1~3개짜리 상자를 엽니다. 매달 일일·주간 별로 시즌 XP를 쌓아 보너스 별을 받고, 이길 때마다 52장 카드 앨범에 한 장이 열립니다. 퍼즐 랩은 기준 이동 수가 있는 고정 판을 다시 즐깁니다.";
 "help.shortcuts" = "⌘1–⌘5 게임 전환 · ⌘N 새 게임 · ⌘R 판 다시 시작 · ⌘Z 실행 취소 · ⇧⌘H 힌트 · ⌘D 오늘의 도전 · ⇧⌘S 별 클럽 · ⌘J 모험 · ⇧⌘C 컬렉션";
+"help.github" = "GitHub에서 소스와 릴리스 보기";
 
 "action.daily" = "오늘의 도전";
 "action.starclub" = "별 클럽";

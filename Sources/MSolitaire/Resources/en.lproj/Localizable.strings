@@ -125,7 +125,8 @@
 "settings.reset.stats" = "Reset Statistics";
 "settings.reset.progress" = "Reset Progress";
 "settings.appearance.note" = "More tables and card backs unlock in the Star Club.";
-"settings.about" = "MS-Solitaire 0.4.1 · macOS 14+";
+"settings.about" = "MS-Solitaire 0.8.2 · macOS 14+";
+"settings.github" = "GitHub Repository";
 
 "theme.green" = "Classic green";
 "theme.blue" = "Blue table";
@@ -182,6 +183,7 @@
 "help.adventure.title" = "Adventure: weekly, season, album, puzzles";
 "help.adventure.body" = "The weekly expedition is a five-stage relay across all games with two lives; win every stage to open a chest worth 1–3 stars. Each month's daily and weekly stars earn season XP for claimable bonus stars. Every win unlocks one card in the 52-card album. The puzzle lab replays fixed deals with a par move count.";
 "help.shortcuts" = "⌘1–⌘5 switch games · ⌘N new game · ⌘R restart deal · ⌘Z undo · ⇧⌘H hint · ⌘D daily · ⇧⌘S Star Club · ⌘J adventure · ⇧⌘C collections";
+"help.github" = "Source code and releases on GitHub";
 
 "action.daily" = "Daily";
 "action.starclub" = "Star Club";

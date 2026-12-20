@@ -111,6 +111,11 @@ struct HelpView: View {
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+
+            Link(destination: AppLinks.repository) {
+                Label(L("help.github"), systemImage: "link")
+                    .font(.system(size: 11))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 4)
