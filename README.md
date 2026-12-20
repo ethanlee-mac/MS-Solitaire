@@ -6,6 +6,19 @@ A native macOS solitaire app with six Microsoft Solitaire Collection games and t
 Built with Swift 6, SwiftUI `Canvas`, and SwiftPM. No third-party runtime.
 All deals, challenges, and collections are generated locally — no Microsoft assets, accounts, or online services.
 
+**Links:** [Landing page](docs/index.html) · [GitHub repository](https://github.com/ethanlee-mac/MS-Solitaire) · [Releases](https://github.com/ethanlee-mac/MS-Solitaire/releases)
+
+## Screenshots
+
+![MS-Solitaire Klondike game](docs/landing/play.png)
+
+| Board | Settings — GitHub link | Help — GitHub link | App icon |
+|---|---|---|---|
+| ![Board](docs/landing/board.png) | ![Settings](docs/landing/settings.png) | ![How to Play](docs/landing/help.png) | ![Icon](docs/landing/icon.png) |
+
+Settings and How to Play link straight to the GitHub repository. The static landing page lives at
+[`docs/index.html`](docs/index.html) and supports English and Korean.
+
 ## Games
 
 | Game | Difficulty | Rules |
@@ -131,7 +144,7 @@ the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 19 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
 Card art draws spades/clubs as one filled path (no light seam inside a pip) and keeps the corner index suit clear of the first pip.
-Rules tests 47/47, headless UI/state self-test 998/998, 45 reference screenshots.
+Rules tests 44/44, headless UI/state self-test 990/990, 45 reference screenshots.
 The app is installed at `~/Applications/MS-Solitaire.app` (v0.8.2, build 38).
 
 ## Install

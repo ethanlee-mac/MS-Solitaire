@@ -289,5 +289,18 @@
 - **난이도별 전적**: `stats.json`의 `variants`에 `klondike.1`·`klondike.3`·`spider.1`·`spider.2`·`spider.4`
   키로 따로 쌓는다. 승리·패배 시 그 판의 `game.options`로 기록하므로 설정을 바꿔도 지난 기록이 섞이지 않는다.
   v0.7.4 이전 기록은 `games` 합계에만 남고 통계 시트에 `이전 기록 n판`으로 안내한다.
+
+## 13. GitHub 링크·랜딩 페이지
+- **앱 링크**: `AppLinks.repository` = `https://github.com/ethanlee-mac/MS-Solitaire`.
+  설정의 정보 행 오른쪽과 도움말 하단에 `Link` + `systemImage: "link"`로 두고,
+  문구는 `settings.github`·`help.github` 키를 쓴다(한국어 "GitHub 저장소" / "GitHub에서 소스와 릴리스 보기").
+- **랜딩 페이지**: `docs/index.html` 하나로 된 정적 HTML+CSS+소량 JS. 외부 런타임·외부 폰트를 쓰지 않는다.
+  초록 펠트 그라디언트 배경, 금색 선·버튼, 상단 바에는 앱 아이콘과 섹션 이동·언어 전환을 둔다.
+  스크린샷 5장(`play`·`board`·`settings`·`help`·`icon`)은 `docs/landing/*.png` 상대 경로로 읽는다.
+- **언어 전환**: 오른쪽 위 `한국어`/`EN` 버튼이 `data-en`·`data-ko`가 붙은 요소의 글자를 바꾸고
+  `localStorage["ms-solitaire-lang"]`에 기억한다. 저장값이 없으면 시스템 언어가 한국어일 때만 한국어로 연다.
+- **배포 안내**: GitHub Releases와 직접 빌드·`~/Applications/MS-Solitaire.app` 패키징만 안내한다.
+  앱 스토어는 언급하지 않는다.
+- **README**: 영·한 문서 상단에 랜딩·GitHub 저장소·Releases 링크와 스크린샷 표를 둔다.
 - 배지 색·막대·문구는 컬렉션·일일 도전과 같은 `DifficultyBadge`를 쓴다. 0=쉬움 `#2E8B57`, 1=보통 `#2E6FA8`,
   2=어려움 `#C07A12`, 3=전문가 `#B23A3A`. 문구 키는 `difficulty.0…3`으로 통일한다.

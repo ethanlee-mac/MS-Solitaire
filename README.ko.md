@@ -6,6 +6,19 @@ Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기�
 Swift 6 + SwiftUI `Canvas` + SwiftPM으로 만들었고 외부 런타임 의존이 없습니다.
 모든 판·도전·컬렉션은 기기에서 생성하며, Microsoft 에셋·계정·온라인 서비스를 사용하지 않습니다.
 
+**링크:** [랜딩 페이지](docs/index.html) · [GitHub 저장소](https://github.com/ethanlee-mac/MS-Solitaire) · [릴리스](https://github.com/ethanlee-mac/MS-Solitaire/releases)
+
+## 스크린샷
+
+![MS-Solitaire 클론다이크 게임](docs/landing/play.png)
+
+| 보드 | 설정 — GitHub 링크 | 도움말 — GitHub 링크 | 앱 아이콘 |
+|---|---|---|---|
+| ![보드](docs/landing/board.png) | ![설정](docs/landing/settings.png) | ![도움말](docs/landing/help.png) | ![아이콘](docs/landing/icon.png) |
+
+설정과 도움말에서 GitHub 저장소로 바로 이동할 수 있습니다. 영·한 전환을 지원하는 정적 랜딩 페이지는
+[`docs/index.html`](docs/index.html)에 있습니다.
+
 ## 게임
 
 | 게임 | 난이도 | 규칙 |
@@ -120,7 +133,7 @@ v0.7.7 — 재도전 목록이 오늘의 일일·이벤트 연습만 남기고, 
 컬렉션(게임 5 + 혼합 16, 120도전·전 시드 승리 검증), 판 다시 시작·도전 목록 복귀·자동 이동·자동 클리어,
 **지금 하는 모험 칩**으로 진행 중인 판 복귀, 카드 애니메이션, 합성 효과음 포함. 카드 그림은 스페이드·클럽을 한 붓 경로로 채워 핍 안쪽 이음매가 없고,
 모서리 인덱스 무늬가 첫 핍에 붙지 않습니다.
-규칙 테스트 47/47, 화면·상태 자체 검사 998/998, 참고 PNG 45장.
+규칙 테스트 44/44, 화면·상태 자체 검사 990/990, 참고 PNG 45장.
 패키지 앱은 `~/Applications/MS-Solitaire.app`에 설치되어 있습니다(v0.8.2, 빌드 38).
 
 ## 설치

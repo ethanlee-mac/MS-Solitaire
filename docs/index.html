@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MS-Solitaire — macOS 솔리테어 6게임</title>
+<meta name="description" content="Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기는 네이티브 macOS 솔리테어. Swift 6 + SwiftUI Canvas, 외부 런타임 없음.">
+<link rel="icon" type="image/png" href="landing/icon.png">
+<style>
+  :root {
+    --felt-0: #0d7a43;
+    --felt-1: #0b6b3a;
+    --felt-2: #064a28;
+    --felt-3: #042f1a;
+    --ink: #f3f6f0;
+    --ink-dim: #c6d8c8;
+    --ink-faint: #8fb09a;
+    --gold: #e3c56b;
+    --gold-strong: #f3d98a;
+    --gold-line: rgba(227, 197, 107, 0.38);
+    --panel: rgba(4, 36, 20, 0.62);
+    --panel-line: rgba(255, 255, 255, 0.09);
+    --card-red: #c4302b;
+    --radius: 16px;
+    --maxw: 1120px;
+    --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", "Noto Sans KR", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--ink);
+    background:
+      radial-gradient(1100px 700px at 50% -10%, rgba(255, 255, 255, 0.10), transparent 62%),
+      radial-gradient(circle at 50% 30%, var(--felt-0) 0%, var(--felt-1) 34%, var(--felt-2) 70%, var(--felt-3) 100%);
+    background-attachment: fixed;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--gold-strong); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  img { display: block; max-width: 100%; height: auto; }
+  .wrap { width: min(100% - 40px, var(--maxw)); margin: 0 auto; }
+
+  /* Top bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(3, 26, 14, 0.82);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--gold-line);
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 18px; height: 58px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.01em; color: var(--ink); }
+  .brand:hover { text-decoration: none; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  .topnav { margin-left: auto; display: flex; align-items: center; gap: 18px; font-size: 14px; }
+  .topnav a { color: var(--ink-dim); }
+  .topnav a:hover { color: var(--gold-strong); text-decoration: none; }
+  .lang-toggle {
+    display: inline-flex; border: 1px solid var(--gold-line); border-radius: 999px; overflow: hidden;
+    background: rgba(0, 0, 0, 0.22);
+  }
+  .lang-toggle button {
+    appearance: none; border: 0; background: transparent; color: var(--ink-dim);
+    font: inherit; font-size: 12px; font-weight: 600; padding: 5px 11px; cursor: pointer;
+  }
+  .lang-toggle button[aria-pressed="true"] { background: rgba(227, 197, 107, 0.22); color: var(--gold-strong); }
+  @media (max-width: 720px) { .topnav a.hide-sm { display: none; } }
+
+  /* Hero */
+  .hero { padding: 68px 0 34px; text-align: center; }
+  .hero .appicon {
+    width: 108px; height: 108px; border-radius: 24px; margin: 0 auto 22px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+  .hero h1 { margin: 0; font-size: clamp(36px, 6vw, 60px); line-height: 1.08; letter-spacing: -0.02em; }
+  .hero .tagline { margin: 16px auto 0; max-width: 660px; color: var(--ink-dim); font-size: clamp(16px, 2vw, 19px); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 22px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--ink-dim); }
+  .badges li { padding: 4px 11px; border: 1px solid var(--gold-line); border-radius: 999px; background: rgba(0, 0, 0, 0.18); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 28px 0 0; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 11px;
+    font-weight: 650; font-size: 15px; border: 1px solid transparent; transition: transform .12s ease, background .12s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn-gold { background: linear-gradient(180deg, #f0d78a, #d6b257); color: #2a1f04; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32); }
+  .btn-ghost { background: rgba(255, 255, 255, 0.07); color: var(--ink); border-color: var(--gold-line); }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.12); }
+
+  .hero-shot { margin: 44px auto 0; max-width: 1000px; }
+  .shot-frame {
+    border-radius: var(--radius); overflow: hidden; border: 1px solid var(--gold-line);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.4);
+    background: #062d19;
+  }
+  .shot-frame img { width: 100%; }
+  .hero-shot figcaption { margin-top: 12px; color: var(--ink-faint); font-size: 13px; }
+
+  /* Sections */
+  section { padding: 44px 0; }
+  section h2 { margin: 0 0 8px; font-size: clamp(24px, 3.2vw, 34px); letter-spacing: -0.015em; text-align: center; }
+  section .lede { margin: 0 auto 30px; max-width: 680px; text-align: center; color: var(--ink-dim); }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .features { grid-template-columns: 1fr; } }
+  .feature {
+    padding: 20px 20px 18px; border-radius: 14px; background: var(--panel);
+    border: 1px solid var(--panel-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .feature .glyph { font-size: 22px; line-height: 1; }
+  .feature h3 { margin: 10px 0 6px; font-size: 16.5px; }
+  .feature p { margin: 0; font-size: 14px; color: var(--ink-dim); }
+
+  .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .games { grid-template-columns: 1fr; } }
+  .game {
+    padding: 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--panel-line);
+  }
+  .game .suit { font-size: 20px; }
+  .game .suit.red { color: #e25b55; }
+  .game h3 { margin: 8px 0 2px; font-size: 17px; }
+  .game .meta { font-size: 12px; color: var(--gold); letter-spacing: 0.02em; }
+  .game p { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-dim); }
+
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  @media (max-width: 860px) { .gallery { grid-template-columns: 1fr; } }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { margin-top: 10px; font-size: 13.5px; color: var(--ink-dim); text-align: center; }
+
+  .install {
+    display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 26px; align-items: center;
+    padding: 26px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--panel-line);
+  }
+  @media (max-width: 860px) { .install { grid-template-columns: 1fr; } }
+  .install h3 { margin: 0 0 8px; font-size: 20px; }
+  .install p { margin: 0 0 12px; color: var(--ink-dim); font-size: 14.5px; }
+  pre {
+    margin: 0; padding: 16px 18px; border-radius: 12px; overflow-x: auto;
+    background: rgba(0, 0, 0, 0.38); border: 1px solid var(--panel-line);
+    font-family: var(--mono); font-size: 13px; line-height: 1.7; color: #e9f3e7;
+  }
+  .install .note { margin-top: 12px; font-size: 12.5px; color: var(--ink-faint); }
+
+  footer { padding: 36px 0 46px; border-top: 1px solid var(--gold-line); margin-top: 24px; color: var(--ink-faint); font-size: 13px; }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+  footer .spacer { flex: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <img src="landing/icon.png" alt="">
+      <span>MS-Solitaire</span>
+    </a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="#features" data-en="Features" data-ko="기능">기능</a>
+      <a href="#games" data-en="Games" data-ko="게임">게임</a>
+      <a href="#gallery" data-en="Screenshots" data-ko="스크린샷">스크린샷</a>
+      <a href="#install" class="hide-sm" data-en="Install" data-ko="설치">설치</a>
+      <a href="https://github.com/ethanlee-mac/MS-Solitaire" class="hide-sm">GitHub</a>
+      <span class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" data-lang="ko" aria-pressed="true">한국어</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+
+    <section class="hero" style="padding-top:56px">
+      <img class="appicon" src="landing/icon.png" alt="MS-Solitaire app icon">
+      <h1>MS-Solitaire</h1>
+      <p class="tagline" data-en="Six classic solitaire games on one native macOS table — built with Swift 6 and SwiftUI Canvas, with no third-party runtime." data-ko="여섯 가지 클래식 솔리테어를 하나의 네이티브 macOS 탁자에서. Swift 6와 SwiftUI Canvas로 만들었고 외부 런타임은 없습니다.">여섯 가지 클래식 솔리테어를 하나의 네이티브 macOS 탁자에서. Swift 6와 SwiftUI Canvas로 만들었고 외부 런타임은 없습니다.</p>
+      <ul class="badges">
+        <li data-en="macOS 14+" data-ko="macOS 14+">macOS 14+</li>
+        <li data-en="6 games" data-ko="6게임">6게임</li>
+        <li data-en="120 collection challenges" data-ko="컬렉션 120도전">컬렉션 120도전</li>
+        <li data-en="English · 한국어" data-ko="영어 · 한국어">영어 · 한국어</li>
+        <li data-en="No accounts" data-ko="계정 불필요">계정 불필요</li>
+      </ul>
+      <div class="cta">
+        <a class="btn btn-gold" href="https://github.com/ethanlee-mac/MS-Solitaire/releases" data-en="Download releases" data-ko="릴리스 내려받기">릴리스 내려받기</a>
+        <a class="btn btn-ghost" href="https://github.com/ethanlee-mac/MS-Solitaire" data-en="Source on GitHub" data-ko="GitHub 소스 보기">GitHub 소스 보기</a>
+      </div>
+      <figure class="hero-shot">
+        <div class="shot-frame">
+          <img src="landing/play.png" alt="MS-Solitaire Klondike game" data-alt-en="MS-Solitaire Klondike game" data-alt-ko="MS-Solitaire 클론다이크 게임 화면">
+        </div>
+        <figcaption data-en="Classic green table, flat crisp cards, and a single dark chrome bar — Klondike, draw 1." data-ko="클래식 초록 탁자, 평평하고 또렷한 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.">클래식 초록 탁자, 평평하고 또렷한 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.</figcaption>
+      </figure>
+    </section>
+
+    <section id="features">
+      <h2 data-en="Everything in one table" data-ko="한 탁자에 모두">한 탁자에 모두</h2>
+      <p class="lede" data-en="The daily loop, long-term goals, and six full games share the same rules engine. Every deal is generated locally." data-ko="일일 순환, 긴 호흡의 목표, 여섯 게임 모두 같은 규칙 엔진을 씁니다. 모든 판은 기기에서 만들어집니다.">일일 순환, 긴 호흡의 목표, 여섯 게임 모두 같은 규칙 엔진을 씁니다. 모든 판은 기기에서 만들어집니다.</p>
+      <div class="features">
+        <article class="feature">
+          <div class="glyph">🃏</div>
+          <h3 data-en="Daily challenges" data-ko="오늘의 도전">오늘의 도전</h3>
+          <p data-en="A fixed daily deal for each game with three goals and three stars. A rotating Today's Event and a calendar reaching two months back." data-ko="게임마다 고정 일일 판과 목표 3개·별 3개. 날마다 바뀌는 오늘의 이벤트와 두 달 전까지 거슬러 가는 달력.">게임마다 고정 일일 판과 목표 3개·별 3개. 날마다 바뀌는 오늘의 이벤트와 두 달 전까지 거슬러 가는 달력.</p>
+        </article>
+        <article class="feature">
+          <div class="glyph">★</div>
+          <h3 data-en="Star Club" data-ko="별 클럽">별 클럽</h3>
+          <p data-en="Earn stars to unlock tables, card backs, and 18 badges across 20 levels — then Honor ranks I–X with royal and ember tables and more card backs." data-ko="별을 모아 20레벨 동안 탁자·카드 뒷면·배지 18종을 열고, 이후 명예 I~X로 왕실·불씨 탁자와 새 카드 뒷면을 더 엽니다.">별을 모아 20레벨 동안 탁자·카드 뒷면·배지 18종을 열고, 이후 명예 I~X로 왕실·불씨 탁자와 새 카드 뒷면을 더 엽니다.</p>
+        </article>
+        <article class="feature">
+          <div class="glyph">⚑</div>
+          <h3 data-en="Collections" data-ko="컬렉션">컬렉션</h3>
+          <p data-en="Five game collections and sixteen mixed collections — 120 challenges, each with a crown for winning and up to three stars for its goals." data-ko="게임 컬렉션 5개와 혼합 컬렉션 16개, 총 120도전. 이기면 왕관, 목표 달성만큼 별 0~3개를 받습니다.">게임 컬렉션 5개와 혼합 컬렉션 16개, 총 120도전. 이기면 왕관, 목표 달성만큼 별 0~3개를 받습니다.</p>
+        </article>
+        <article class="feature">
+          <div class="glyph">⛰</div>
+          <h3 data-en="Weekly expedition" data-ko="주간 원정대">주간 원정대</h3>
+          <p data-en="A Monday–Sunday relay across all six games with two lives. Clear every stage to open a chest worth one to three stars." data-ko="월요일~일요일, 여섯 게임을 잇는 릴레이. 목숨 2개로 모든 단계를 깨면 별 1~3개짜리 상자를 엽니다.">월요일~일요일, 여섯 게임을 잇는 릴레이. 목숨 2개로 모든 단계를 깨면 별 1~3개짜리 상자를 엽니다.</p>
+        </article>
+        <article class="feature">
+          <div class="glyph">✦</div>
+          <h3 data-en="Season, album, puzzles" data-ko="시즌·앨범·퍼즐">시즌·앨범·퍼즐</h3>
+          <p data-en="A monthly six-tier season track, a 52-card album, and a puzzle lab with 18 fixed deals and par move counts refreshed weekly." data-ko="매달 6단계 시즌 트랙, 52장 카드 앨범, 기준 이동 수가 있는 18개 고정 판이 매주 바뀌는 퍼즐 랩.">매달 6단계 시즌 트랙, 52장 카드 앨범, 기준 이동 수가 있는 18개 고정 판이 매주 바뀌는 퍼즐 랩.</p>
+        </article>
+        <article class="feature">
+          <div class="glyph">⌘</div>
+          <h3 data-en="Native quality of life" data-ko="네이티브 편의 기능">네이티브 편의 기능</h3>
+          <p data-en="Full undo, smart hints, safe auto-moves, keyboard shortcuts, an activity chip to jump back into a game, and local-only saves." data-ko="완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 진행 중인 판으로 돌아가는 모험 칩, 기기 안에만 저장.">완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 진행 중인 판으로 돌아가는 모험 칩, 기기 안에만 저장.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="games">
+      <h2 data-en="Six games, shared rules" data-ko="여섯 게임, 같은 규칙">여섯 게임, 같은 규칙</h2>
+      <p class="lede" data-en="Rules follow Microsoft Solitaire Collection. Difficulty badges appear in the top bar, menus, Settings, Statistics, and Help." data-ko="규칙은 Microsoft Solitaire Collection을 기준으로 합니다. 난이도 배지는 상단 바·메뉴·설정·통계·도움말에 표시됩니다.">규칙은 Microsoft Solitaire Collection을 기준으로 합니다. 난이도 배지는 상단 바·메뉴·설정·통계·도움말에 표시됩니다.</p>
+      <div class="games">
+        <article class="game">
+          <div class="suit red">♦</div>
+          <h3 data-en="Klondike" data-ko="클론다이크">클론다이크</h3>
+          <span class="meta" data-en="Normal (draw 1) · Hard (draw 3)" data-ko="보통(1장) · 어려움(3장)">보통(1장) · 어려움(3장)</span>
+          <p data-en="Draw one or three, unlimited redeals, standard scoring." data-ko="1장/3장 넘기기, 무제한 재순환, 표준 점수.">1장/3장 넘기기, 무제한 재순환, 표준 점수.</p>
+        </article>
+        <article class="game">
+          <div class="suit">♣</div>
+          <h3 data-en="FreeCell" data-ko="프리셀">프리셀</h3>
+          <span class="meta" data-en="Normal" data-ko="보통">보통</span>
+          <p data-en="Four free cells, supermove, eight columns." data-ko="프리셀 4칸, 슈퍼무브, 8열.">프리셀 4칸, 슈퍼무브, 8열.</p>
+        </article>
+        <article class="game">
+          <div class="suit">♠</div>
+          <h3 data-en="Spider" data-ko="스파이더">스파이더</h3>
+          <span class="meta" data-en="Normal (1 suit) · Hard (2) · Expert (4)" data-ko="보통(1무늬) · 어려움(2) · 전문가(4)">보통(1무늬) · 어려움(2) · 전문가(4)</span>
+          <p data-en="One, two, or four suits, five stock deals, K→A runs." data-ko="1·2·4무늬, 스톡 5회, 같은 무늬 K→A 세트.">1·2·4무늬, 스톡 5회, 같은 무늬 K→A 세트.</p>
+        </article>
+        <article class="game">
+          <div class="suit">♠</div>
+          <h3 data-en="Pyramid" data-ko="피라미드">피라미드</h3>
+          <span class="meta" data-en="Normal" data-ko="보통">보통</span>
+          <p data-en="Pairs sum to 13, kings alone, three stock passes." data-ko="합 13 짝, King 단독, 스톡 3패스.">합 13 짝, King 단독, 스톡 3패스.</p>
+        </article>
+        <article class="game">
+          <div class="suit red">♥</div>
+          <h3 data-en="TriPeaks" data-ko="트라이픽스">트라이픽스</h3>
+          <span class="meta" data-en="Easy" data-ko="쉬움">쉬움</span>
+          <p data-en="Three peaks, one stock pass, king–ace wrap, streak scoring." data-ko="3봉우리, 스톡 1패스, K-A 연결, 연속 점수.">3봉우리, 스톡 1패스, K-A 연결, 연속 점수.</p>
+        </article>
+        <article class="game">
+          <div class="suit red">♦</div>
+          <h3 data-en="Yukon" data-ko="유콘">유콘</h3>
+          <span class="meta" data-en="Hard" data-ko="어려움">어려움</span>
+          <p data-en="Seven columns, move face-up runs onto rank +1 opposite color, no stock." data-ko="7열, 앞면 묶음을 1랭크 높고 반대색 위로, 스톡 없음.">7열, 앞면 묶음을 1랭크 높고 반대색 위로, 스톡 없음.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="gallery">
+      <h2 data-en="Screenshots" data-ko="스크린샷">스크린샷</h2>
+      <p class="lede" data-en="Captured from the running macOS app." data-ko="실행 중인 macOS 앱에서 직접 캡처했습니다.">실행 중인 macOS 앱에서 직접 캡처했습니다.</p>
+      <div class="gallery">
+        <figure>
+          <div class="shot-frame">
+            <img src="landing/board.png" alt="MS-Solitaire board">
+          </div>
+          <figcaption data-en="Live table with card faces, fanned columns, and the top bar." data-ko="카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.">카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.</figcaption>
+        </figure>
+        <figure>
+          <div class="shot-frame">
+            <img src="landing/settings.png" alt="MS-Solitaire settings">
+          </div>
+          <figcaption data-en="Settings: table themes, card backs, language, and the GitHub repository link." data-ko="설정: 탁자 테마, 카드 뒷면, 언어, GitHub 저장소 링크.">설정: 탁자 테마, 카드 뒷면, 언어, GitHub 저장소 링크.</figcaption>
+        </figure>
+        <figure>
+          <div class="shot-frame">
+            <img src="landing/help.png" alt="MS-Solitaire how to play">
+          </div>
+          <figcaption data-en="How to Play with rules, shortcuts, and a link to the source and releases on GitHub." data-ko="규칙·단축키와 GitHub 소스·릴리스 링크가 있는 도움말.">규칙·단축키와 GitHub 소스·릴리스 링크가 있는 도움말.</figcaption>
+        </figure>
+        <figure>
+          <div class="shot-frame" style="display:flex;align-items:center;justify-content:center;padding:34px;background:radial-gradient(circle at 50% 35%, #0f8449, #053a20);">
+            <img src="landing/icon.png" alt="MS-Solitaire app icon" style="width:min(58%,240px);border-radius:22%;box-shadow:0 18px 40px rgba(0,0,0,.45)">
+          </div>
+          <figcaption data-en="MS-Solitaire app icon." data-ko="MS-Solitaire 앱 아이콘.">MS-Solitaire 앱 아이콘.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="install">
+        <div>
+          <h3 data-en="Build and install locally" data-ko="직접 빌드·설치">직접 빌드·설치</h3>
+          <p data-en="MS-Solitaire is distributed through GitHub Releases and direct install only. Clone the repository, run the tests, and package the app into ~/Applications." data-ko="MS-Solitaire는 GitHub Releases와 직접 설치로만 배포합니다. 저장소를 복제해 테스트를 돌리고 ~/Applications에 앱을 패키징하세요.">MS-Solitaire는 GitHub Releases와 직접 설치로만 배포합니다. 저장소를 복제해 테스트를 돌리고 ~/Applications에 앱을 패키징하세요.</p>
+          <pre><code>git clone https://github.com/ethanlee-mac/MS-Solitaire.git
+cd MS-Solitaire
+./build.sh test
+./build.sh selftest
+./build.sh package
+open ~/Applications/MS-Solitaire.app</code></pre>
+          <p class="note" data-en="Requires macOS 14 or later and a Swift 6 toolchain. Saves stay in ~/Library/Application Support/MS-Solitaire." data-ko="macOS 14 이상과 Swift 6 툴체인이 필요합니다. 저장 데이터는 ~/Library/Application Support/MS-Solitaire에 남습니다.">macOS 14 이상과 Swift 6 툴체인이 필요합니다. 저장 데이터는 ~/Library/Application Support/MS-Solitaire에 남습니다.</p>
+        </div>
+        <figure style="margin:0">
+          <div class="shot-frame">
+            <img src="landing/board.png" alt="MS-Solitaire board close-up">
+          </div>
+          <figcaption style="margin-top:10px;color:var(--ink-faint);font-size:13px;text-align:center" data-en="Every deal, challenge, and collection is generated on device." data-ko="모든 판·도전·컬렉션은 기기에서 생성됩니다.">모든 판·도전·컬렉션은 기기에서 생성됩니다.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© MS-Solitaire · MIT License</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/ethanlee-mac/MS-Solitaire" data-en="GitHub repository" data-ko="GitHub 저장소">GitHub 저장소</a>
+    <a href="https://github.com/ethanlee-mac/MS-Solitaire/releases" data-en="Releases" data-ko="릴리스">릴리스</a>
+    <a href="https://github.com/ethanlee-mac/MS-Solitaire#readme" data-en="README" data-ko="README">README</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var nodes = document.querySelectorAll('[data-en][data-ko]');
+  var buttons = document.querySelectorAll('.lang-toggle button');
+
+  function apply(lang) {
+    document.documentElement.lang = lang;
+    nodes.forEach(function (el) {
+      var text = el.getAttribute('data-' + lang);
+      if (text !== null) el.textContent = text;
+      var alt = el.getAttribute('data-alt-' + lang);
+      if (alt !== null) el.setAttribute('alt', alt);
+    });
+    buttons.forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+    try { localStorage.setItem('ms-solitaire-lang', lang); } catch (e) {}
+  }
+
+  var saved = null;
+  try { saved = localStorage.getItem('ms-solitaire-lang'); } catch (e) {}
+  var initial = saved || ((navigator.language || 'ko').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en');
+  apply(initial);
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { apply(b.getAttribute('data-lang')); });
+  });
+})();
+</script>
+</body>
+</html>

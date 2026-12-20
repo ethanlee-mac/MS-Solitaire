@@ -143,9 +143,16 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                Text(L("settings.about"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Text(L("settings.about"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Link(destination: AppLinks.repository) {
+                        Label(L("settings.github"), systemImage: "link")
+                            .font(.system(size: 11))
+                    }
+                }
             }
 
             Spacer(minLength: 0)
