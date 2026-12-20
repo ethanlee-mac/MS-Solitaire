@@ -417,66 +417,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(lost.status, .lost)
     }
 
-    // MARK: Golf
-
-    func testGolfDeal() {
-        let game = Golf(seed: 42, options: .standard)
-        XCTAssertEqual(game.pile(PileID(.stock, 0)).count, 16)
-        XCTAssertEqual(game.pile(PileID(.waste, 0)).count, 1)
-        for i in 0..<Golf.columns {
-            let column = game.pile(PileID(.tableau, i))
-            XCTAssertEqual(column.count, Golf.columnHeight)
-            XCTAssertTrue(column.allSatisfy(\.isFaceUp))
-        }
-        XCTAssertEqual(game.piles.reduce(0) { $0 + $1.cards.count }, 52)
-    }
-
-    func testGolfRankAdjacencyAndAceKing() {
-        let game = Golf(seed: 1, options: .standard)
-        clear(game)
-        put(game, .waste, 0, [card(.seven, .hearts)])
-        put(game, .tableau, 0, [card(.eight, .spades)])
-        put(game, .tableau, 1, [card(.six, .clubs)])
-        put(game, .tableau, 2, [card(.nine, .diamonds)])
-        put(game, .tableau, 3, [card(.king, .spades)])
-        XCTAssertTrue(game.canDrop([card(.eight, .spades)],
-                                   from: PileID(.tableau, 0), to: PileID(.waste, 0)))
-        XCTAssertTrue(game.canDrop([card(.six, .clubs)],
-                                   from: PileID(.tableau, 1), to: PileID(.waste, 0)))
-        XCTAssertFalse(game.canDrop([card(.nine, .diamonds)],
-                                    from: PileID(.tableau, 2), to: PileID(.waste, 0)))
-        // A와 K는 이어지지 않는다(클래식 골프).
-        put(game, .waste, 0, [card(.ace, .hearts)])
-        XCTAssertFalse(game.canDrop([card(.king, .spades)],
-                                    from: PileID(.tableau, 3), to: PileID(.waste, 0)))
-    }
-
-    func testGolfMoveScoresAndWin() {
-        let game = Golf(seed: 1, options: .standard)
-        clear(game)
-        put(game, .waste, 0, [card(.five, .hearts)])
-        put(game, .tableau, 0, [card(.six, .spades)])
-        put(game, .tableau, 1, [card(.seven, .clubs)])
-        XCTAssertTrue(game.performMove(from: PileID(.tableau, 0), at: 0, to: PileID(.waste, 0)))
-        XCTAssertEqual(game.score, 5)
-        XCTAssertEqual(game.moves, 1)
-        XCTAssertTrue(game.performMove(from: PileID(.tableau, 1), at: 0, to: PileID(.waste, 0)))
-        XCTAssertEqual(game.status, .won)
-        XCTAssertEqual(game.score, 110) // 회수 2장 + 클리어 100
-    }
-
-    func testGolfStockAndLoss() {
-        let game = Golf(seed: 3, options: .standard)
-        clear(game)
-        put(game, .waste, 0, [card(.five, .hearts)])
-        put(game, .stock, 0, [card(.two, .clubs, up: false)])
-        put(game, .tableau, 0, [card(.nine, .spades)])
-        game.drawFromStock()
-        XCTAssertEqual(game.pile(PileID(.stock, 0)).count, 0)
-        XCTAssertEqual(game.pile(PileID(.waste, 0)).count, 2)
-        XCTAssertEqual(game.status, .lost)
-    }
-
     // MARK: Yukon
 
     func testYukonDeal() {
@@ -598,33 +538,6 @@ final class CoreTests: XCTestCase {
         clear(game)
         put(game, .tableau, 0, [card(.king, .spades, up: false)])
         XCTAssertNil(YukonFinisher.finishMoves(game))
-    }
-
-    func testGolfFinisherClearsChain() {
-        let game = Golf(seed: 1, options: .standard)
-        clear(game)
-        put(game, .waste, 0, [card(.five, .hearts)])
-        put(game, .tableau, 0, [card(.seven, .spades), card(.six, .spades)])
-        put(game, .tableau, 1, [card(.eight, .clubs)])
-        guard let order = GolfFinisher.clearOrder(game) else {
-            return XCTFail("골프 종반 수순을 찾지 못함")
-        }
-        XCTAssertEqual(order, [0, 0, 1])
-        for column in order {
-            let id = PileID(.tableau, column)
-            XCTAssertTrue(game.performMove(from: id, at: game.count(id) - 1,
-                                           to: PileID(.waste, 0)))
-        }
-        XCTAssertEqual(game.status, .won)
-    }
-
-    func testGolfFinisherRejectsDeadEnd() {
-        let game = Golf(seed: 1, options: .standard)
-        clear(game)
-        put(game, .waste, 0, [card(.five, .hearts)])
-        put(game, .tableau, 0, [card(.nine, .spades)])
-        put(game, .tableau, 1, [card(.king, .clubs)])
-        XCTAssertNil(GolfFinisher.clearOrder(game))
     }
 
     // MARK: 힌트

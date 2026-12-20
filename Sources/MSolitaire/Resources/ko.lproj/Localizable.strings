@@ -1,5 +1,5 @@
 "app.title" = "MS-Solitaire";
-"app.tagline" = "일곱 가지 클래식 솔리테어";
+"app.tagline" = "여섯 가지 클래식 솔리테어";
 
 "game.klondike" = "클론다이크";
 "game.klondike.sub" = "1장 또는 3장 넘기기";
@@ -11,8 +11,6 @@
 "game.pyramid.sub" = "합 13 짝 맞추기";
 "game.tripeaks" = "트라이픽스";
 "game.tripeaks.sub" = "세 봉우리 지우기";
-"game.golf" = "골프";
-"game.golf.sub" = "한 끗씩 걷어내기";
 "game.yukon" = "유콘";
 "game.yukon.sub" = "묶음째 옮기기";
 
@@ -115,7 +113,7 @@
 "settings.play" = "플레이";
 "settings.automove" = "자동 이동";
 "settings.autofinish" = "이길 수 있으면 자동 클리어";
-"settings.play.note" = "자동 이동은 클론다이크·프리셀·유콘의 안전한 카드를 파운데이션으로 올리고, 골프에서는 스톡이 비었을 때 둘 곳이 하나뿐이면 그 카드를 자동으로 걷어냅니다. 자동 클리어는 이길 수 있는 종반(유콘은 열 재배치, 골프는 웨이스트 연결)을 자동으로 끝냅니다.";
+"settings.play.note" = "자동 이동은 클론다이크·프리셀·유콘의 안전한 카드를 파운데이션으로 올립니다. 자동 클리어는 이길 수 있는 종반(유콘은 열 재배치)을 자동으로 끝냅니다.";
 "settings.appearance" = "모양";
 "settings.table" = "탁자";
 "settings.cardback" = "카드 뒷면";
@@ -162,7 +160,7 @@
 "variant.spider.4" = "4무늬";
 
 "help.title" = "도움말";
-"help.intro" = "일곱 게임 모두 Microsoft Solitaire Collection의 표준 규칙을 따릅니다.";
+"help.intro" = "여섯 게임 모두 Microsoft Solitaire Collection의 표준 규칙을 따릅니다.";
 "help.klondike.title" = "클론다이크";
 "help.klondike.body" = "에이스부터 킹까지 네 개의 파운데이션을 만듭니다. 열에서는 색을 번갈아 가며 내림차순으로 쌓고, 빈 열에는 킹만 놓을 수 있습니다. 스톡을 넘기고, 다 쓰면 웨이스트를 다시 뒤집어 씁니다.";
 "help.freecell.title" = "프리셀";
@@ -173,8 +171,6 @@
 "help.pyramid.body" = "합이 13이 되는 두 카드를 제거합니다. 킹은 혼자 제거합니다. 아래 카드가 모두 없어진 카드, 웨이스트 맨 위, 스톡 맨 위 카드를 쓸 수 있습니다. 스톡 맨 위와 웨이스트 맨 위도 서로 짝지을 수 있습니다(다른 카드를 먼저 고른 뒤 스톡을 누름). 스톡은 3패스까지 넘길 수 있습니다.";
 "help.tripeaks.title" = "트라이픽스";
 "help.tripeaks.body" = "웨이스트 카드와 한 끗 차이(±1) 나는 카드를 지웁니다. 킹과 에이스는 서로 이어집니다. 스톡은 1패스이며, 연속으로 지울수록 점수가 커집니다.";
-"help.golf.title" = "골프";
-"help.golf.body" = "7열에 5장씩 모두 앞면으로 깔립니다. 각 열의 맨 아래 카드를 웨이스트 카드와 한 끗 차이(±1)일 때 웨이스트로 걷어냅니다. 무늬는 상관없습니다. 퀸은 킹 위에, 2는 에이스 위에 올릴 수 있지만 킹과 에이스는 이어지지 않습니다. 스톡은 1패스이며, 스톡이 비고 걷어낼 카드가 없으면 판이 끝납니다.";
 "help.yukon.title" = "유콘";
 "help.yukon.body" = "앞면 카드와 그 위의 카드를 한 끗 높고 반대색인 카드 위로 옮깁니다. 빈 열에는 아무 카드나 놓을 수 있습니다. 스톡은 없으며, 네 기초를 에이스부터 킹까지 쌓으면 이깁니다.";
 "help.daily.title" = "오늘의 도전과 별 클럽";
@@ -182,7 +178,7 @@
 "help.collections.title" = "컬렉션";
 "help.collections.body" = "게임 컬렉션에는 게임마다 고정된 8판이, 혼합 컬렉션에는 다섯 게임을 섞은 5판이 들어 있습니다. 도전은 몇 번이든 다시 할 수 있고 가장 좋은 기록만 남습니다. 판을 이기면 왕관, 목표를 달성한 만큼 별을 얻습니다. 혼합 컬렉션은 별 클럽 레벨이 오르면 열립니다.";
 "help.auto.title" = "자동 이동과 자동 클리어";
-"help.auto.body" = "설정 > 플레이에서 둘 다 기본으로 켜져 있습니다. 자동 이동은 클론다이크·프리셀·유콘의 안전한 카드를 파운데이션으로 올리고, 골프에서는 스톡이 비었을 때 둘 곳이 하나뿐이면 그 카드를 걷어냅니다. 자동 클리어는 이길 수 있는 종반(유콘은 열 재배치 포함, 골프는 웨이스트 연결)을 자동으로 끝냅니다.";
+"help.auto.body" = "설정 > 플레이에서 둘 다 기본으로 켜져 있습니다. 자동 이동은 클론다이크·프리셀·유콘의 안전한 카드를 파운데이션으로 올립니다. 자동 클리어는 이길 수 있는 종반(유콘은 열 재배치 포함)을 자동으로 끝냅니다.";
 "help.adventure.title" = "모험: 주간·시즌·앨범·퍼즐";
 "help.adventure.body" = "주간 원정대는 다섯 게임을 잇는 5단계 릴레이로, 목숨은 2개입니다. 모든 단계를 이기면 별 1~3개짜리 상자를 엽니다. 매달 일일·주간 별로 시즌 XP를 쌓아 보너스 별을 받고, 이길 때마다 52장 카드 앨범에 한 장이 열립니다. 퍼즐 랩은 기준 이동 수가 있는 고정 판을 다시 즐깁니다.";
 "help.shortcuts" = "⌘1–⌘5 게임 전환 · ⌘N 새 게임 · ⌘R 판 다시 시작 · ⌘Z 실행 취소 · ⇧⌘H 힌트 · ⌘D 오늘의 도전 · ⇧⌘S 별 클럽 · ⌘J 모험 · ⇧⌘C 컬렉션";
@@ -365,6 +361,22 @@
 "collection.mixed.worldTour.sub" = "다섯 게임, 다섯 도시";
 "collection.mixed.xbox20" = "Xbox 20주년";
 "collection.mixed.xbox20.sub" = "Xbox 20년";
+"collection.mixed.dawn" = "새벽";
+"collection.mixed.dawn.sub" = "다섯 게임으로 맞이하는 아침";
+"collection.mixed.garden" = "정원";
+"collection.mixed.garden.sub" = "초록 융단과 조용한 아침";
+"collection.mixed.cafe" = "카페";
+"collection.mixed.cafe.sub" = "한 판 사이의 커피 한 잔";
+"collection.mixed.jazz" = "재즈 라운지";
+"collection.mixed.jazz.sub" = "느린 밤과 부드러운 수";
+"collection.mixed.winter" = "겨울";
+"collection.mixed.winter.sub" = "눈 내리는 다섯 게임";
+"collection.mixed.campfire" = "모닥불";
+"collection.mixed.campfire.sub" = "따뜻한 손, 따뜻한 판";
+"collection.mixed.cosmos" = "우주";
+"collection.mixed.cosmos.sub" = "별 사이를 여행하는 다섯 게임";
+"collection.mixed.celebration" = "축하";
+"collection.mixed.celebration.sub" = "다섯 게임의 축제";
 "badge.unlocked" = "배지 획득";
 "badge.cat.win" = "승리";
 "badge.cat.daily" = "일일";
@@ -388,7 +400,7 @@
 "badge.wins.100.title" = "센추리 클럽";
 "badge.wins.100.detail" = "100판을 이깁니다.";
 "badge.win.all.title" = "그랜드 투어";
-"badge.win.all.detail" = "일곱 게임 모두에서 이깁니다.";
+"badge.win.all.detail" = "여섯 게임 모두에서 이깁니다.";
 "badge.daily.first.title" = "일일 단골";
 "badge.daily.first.detail" = "일일 도전을 한 번 플레이합니다.";
 "badge.daily.win.title" = "일일 승자";
@@ -539,9 +551,10 @@
 "album.locked" = "아직 모으지 않음";
 "album.gained" = "앨범 · %@";
 "puzzle.title" = "퍼즐 랩";
-"puzzle.rule" = "고정된 판과 기준 이동 수. 힌트 없이 기준 안에 이기면 별 3개를 받습니다.";
+"puzzle.rule" = "매주 새로 바뀌는 판과 기준 이동 수. 힌트 없이 기준 안에 이기면 별 3개를 받습니다.";
 "puzzle.solved" = "%d/%d 해결";
 "puzzle.par.count" = "기준 달성 %d";
+"puzzle.week" = "%@ 주간";
 "puzzle.number" = "퍼즐 %d";
 "puzzle.name" = "%@ 퍼즐 %d";
 "puzzle.par" = "기준 %d";
@@ -577,7 +590,7 @@
 "daily.legend.none" = "미도전";
 "daily.legend.fill" = "금색 배경=전부 완료 · 빨간 배경=전부 실패";
 "daily.history.label" = "최근 7일";
-"daily.history.legend" = "상단 막대=오늘 7게임 · 행 막대=최근 7일 (금색=성공, 빨강=실패, 회색=기권/미도전)";
+"daily.history.legend" = "상단 막대=오늘 6게임 · 행 막대=최근 7일 (금색=성공, 빨강=실패, 회색=기권/미도전)";
 
 "journey.tab.retry" = "재도전";
 

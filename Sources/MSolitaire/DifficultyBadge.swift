@@ -40,9 +40,6 @@ enum GameDifficulty {
             return 1
         case .triPeaks:
             return 0
-        case .golf:
-            // Golf-B(±1, A–K 미연결) 완전 탐색 승률 ≈45%(시드 1~40 감사) → 보통이 아니라 어려움.
-            return 2
         case .yukon:
             return 2
         }

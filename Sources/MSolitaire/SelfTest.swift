@@ -543,7 +543,6 @@ enum SelfTest {
         checkSpider()
         checkPyramid()
         checkTriPeaks()
-        checkGolf()
         checkYukon()
         checkMotion()
         checkUndo()
@@ -789,7 +788,6 @@ enum SelfTest {
         expect(tier(.freeCell) == 1, "프리셀 보통")
         expect(tier(.pyramid) == 1, "피라미드 보통")
         expect(tier(.triPeaks) == 0, "트라이픽스 쉬움")
-        expect(tier(.golf) == 2, "골프 어려움")
         expect(tier(.spider, suits: 1) == 1 && tier(.spider, suits: 2) == 2
                && tier(.spider, suits: 4) == 3, "스파이더 무늬별 난이도")
 
@@ -849,7 +847,6 @@ enum SelfTest {
             case .spider: expected = 54
             case .pyramid: expected = 29 // 28 + 앞면 스톡 맨 위 1장
             case .triPeaks: expected = 29 // 28 + 웨이스트 1장
-            case .golf: expected = 37 // 35 + 스톡 맨 위 1장 + 웨이스트 1장
             case .yukon: expected = 52
             }
             expect(layout.cards.count == expected, "\(kind.rawValue) 표시 카드 수",
@@ -903,7 +900,7 @@ enum SelfTest {
     private static func checkFactory() {
         let counts: [GameKind: Int] = [
             .klondike: 52, .freeCell: 52, .spider: 104, .pyramid: 52, .triPeaks: 52,
-            .golf: 52, .yukon: 52,
+            .yukon: 52,
         ]
         for kind in GameKind.allCases {
             let game = GameFactory.make(kind: kind, seed: 7)
@@ -1029,52 +1026,6 @@ enum SelfTest {
         controller.tap(pile: PileID(.peak, 18), index: 0)
         expect(controller.game.pile(PileID(.peak, 18)).isEmpty, "트라이픽스 6 제거")
         expect(controller.score == 1, "트라이픽스 연속 점수 1", "\(controller.score)")
-    }
-
-    private static func checkGolf() {
-        let controller = GameController()
-        controller.newGame(kind: .golf)
-        expect(controller.game.pile(PileID(.stock, 0)).count == 16, "골프 스톡 16장")
-        expect(controller.game.pile(PileID(.waste, 0)).count == 1, "골프 웨이스트 시작 1장")
-        expect((0..<Golf.columns).allSatisfy {
-            controller.game.pile(PileID(.tableau, $0)).count == Golf.columnHeight
-        }, "골프 7열 5장")
-
-        let before = controller.game.pile(PileID(.stock, 0)).count
-        controller.tapStock()
-        expect(controller.game.pile(PileID(.stock, 0)).count == before - 1, "골프 스톡 1장 넘기기")
-
-        // 웨이스트와 한 끗 차이면 걷어내고, 아니면 그대로 둔다.
-        clear(controller.game)
-        put(controller.game, .waste, 0, [card(.five, .hearts)])
-        put(controller.game, .tableau, 0, [card(.four, .spades)])
-        put(controller.game, .tableau, 1, [card(.seven, .clubs)])
-        controller.bump()
-        controller.tap(pile: PileID(.tableau, 0), index: 0)
-        controller.tap(pile: PileID(.waste, 0), index: 0)
-        expect(controller.game.pile(PileID(.tableau, 0)).isEmpty, "골프 4를 5 위로")
-        controller.tap(pile: PileID(.tableau, 1), index: 0)
-        controller.tap(pile: PileID(.waste, 0), index: 0)
-        expect(!controller.game.pile(PileID(.tableau, 1)).isEmpty, "골프 7은 4 위로 못 감")
-
-        // 마지막 카드를 걷어내면 클리어(+100).
-        controller.newGame(kind: .golf)
-        clear(controller.game)
-        put(controller.game, .waste, 0, [card(.king, .hearts)])
-        put(controller.game, .tableau, 0, [card(.queen, .clubs)])
-        controller.bump()
-        controller.tap(pile: PileID(.tableau, 0), index: 0)
-        controller.tap(pile: PileID(.waste, 0), index: 0)
-        expect(controller.game.status == .won, "골프 클리어 승리")
-        expect(controller.score == 105, "골프 클리어 점수 105", "\(controller.score)")
-
-        // 스톡이 비고 걷어낼 카드가 없으면 패배.
-        controller.newGame(kind: .golf)
-        clear(controller.game)
-        put(controller.game, .waste, 0, [card(.five, .hearts)])
-        put(controller.game, .tableau, 0, [card(.seven, .clubs)])
-        controller.game.refreshStatus()
-        expect(controller.game.status == .lost, "골프 막힘 패배")
     }
 
     private static func checkYukon() {
@@ -1579,8 +1530,8 @@ enum SelfTest {
                 && L(event.ruleKey) != event.ruleKey
                 && L(event.titleKey) != event.titleKey
         }
-        expect(kinds.count == 7, "7일간 이벤트 게임 순환", "\(kinds.count)")
-        expect(titles.count == 7, "이벤트 제목 순환")
+        expect(kinds.count == 6, "7일간 이벤트 게임 순환", "\(kinds.count)")
+        expect(titles.count == 6, "이벤트 제목 순환")
         expect(draws == [1, 3], "이벤트 클론다이크 1/3장 순환", "\(draws)")
         expect(!suits.isEmpty && suits.isSubset(of: [1, 2, 4]),
                "이벤트 스파이더 무늬", "\(suits)")
@@ -1721,7 +1672,7 @@ enum SelfTest {
         expect(status(.eventBadge5)?.unlocked == true, "이벤트 배지")
         expect(status(.clean10)?.unlocked == true, "무취소 배지")
         expect(status(.speed2Min)?.unlocked == true, "2분 배지")
-        expect(abs((status(.winAll)?.fraction ?? -1) - 2.0 / 7.0) < 0.0001,
+        expect(abs((status(.winAll)?.fraction ?? -1) - 2.0 / 6.0) < 0.0001,
                "배지 진행률", "\(status(.winAll)?.fraction ?? -1)")
 
         let empty = AchievementCatalog.statuses(stats: Stats(), daily: DailyState(),
@@ -2222,46 +2173,6 @@ enum SelfTest {
         yukonCloser.bump()
         yukonCloser.autoFinishIfPossible()
         expect(yukonCloser.game.status == .won, "유콘 종반 자동 완성")
-
-        // 골프는 스톡이 비고 둘 곳이 하나뿐일 때 자동으로 걷어낸다.
-        let golfer = GameController()
-        golfer.newGame(kind: .golf)
-        clear(golfer.game)
-        put(golfer.game, .waste, 0, [card(.five, .hearts)])
-        put(golfer.game, .tableau, 0, [card(.six, .spades)])
-        put(golfer.game, .tableau, 1, [card(.nine, .clubs)])
-        put(golfer.game, .tableau, 2, [card(.king, .diamonds)])
-        golfer.bump()
-        golfer.autoMoveSafeCards()
-        expect(golfer.game.topCard(PileID(.waste, 0))?.rank == .six,
-               "골프 외길 자동 이동")
-        expect(golfer.game.pile(PileID(.tableau, 0)).isEmpty,
-               "골프 자동 이동 후 원래 열 비움")
-
-        // 선택지가 둘 이상이면 사용자 몫으로 남긴다.
-        let golferChoice = GameController()
-        golferChoice.newGame(kind: .golf)
-        clear(golferChoice.game)
-        put(golferChoice.game, .waste, 0, [card(.five, .hearts)])
-        put(golferChoice.game, .tableau, 0, [card(.six, .spades)])
-        put(golferChoice.game, .tableau, 1, [card(.four, .clubs)])
-        golferChoice.bump()
-        golferChoice.autoMoveSafeCards()
-        expect(golferChoice.game.pile(PileID(.tableau, 0)).count == 1
-               && golferChoice.game.pile(PileID(.tableau, 1)).count == 1,
-               "골프 선택지 둘이면 자동 이동 안 함")
-
-        // 골프 종반은 웨이스트 연결 순서를 찾아 자동 완성한다.
-        let golfCloser = GameController()
-        golfCloser.newGame(kind: .golf)
-        clear(golfCloser.game)
-        put(golfCloser.game, .waste, 0, [card(.five, .hearts)])
-        put(golfCloser.game, .tableau, 0,
-            [card(.seven, .spades), card(.six, .spades)])
-        put(golfCloser.game, .tableau, 1, [card(.eight, .clubs)])
-        golfCloser.bump()
-        golfCloser.autoFinishIfPossible()
-        expect(golfCloser.game.status == .won, "골프 종반 자동 완성")
     }
 
     private static func checkClock() {
@@ -2578,9 +2489,9 @@ enum SelfTest {
 
     private static func checkCollections() {
         let all = CollectionCatalog.all
-        expect(all.count == 13, "컬렉션 13개", "\(all.count)")
+        expect(all.count == 21, "컬렉션 21개", "\(all.count)")
         expect(CollectionCatalog.gameCollections.count == 5, "게임 컬렉션 5개")
-        expect(CollectionCatalog.mixedCollections.count == 8, "혼합 컬렉션 8개")
+        expect(CollectionCatalog.mixedCollections.count == 16, "혼합 컬렉션 16개")
         expect(CollectionCatalog.gameCollections.allSatisfy { $0.challenges.count == 8 },
                "게임 컬렉션 도전 8개")
         expect(CollectionCatalog.mixedCollections.allSatisfy { $0.challenges.count == 5 },
@@ -2588,10 +2499,10 @@ enum SelfTest {
         expect(Set(all.map(\.id)).count == all.count, "컬렉션 id 고유")
 
         let challengeIDs = all.flatMap { $0.challenges.map(\.id) }
-        expect(challengeIDs.count == 80, "도전 80개", "\(challengeIDs.count)")
+        expect(challengeIDs.count == 120, "도전 120개", "\(challengeIDs.count)")
         expect(Set(challengeIDs).count == challengeIDs.count, "도전 id 고유")
         expect(challengeIDs.allSatisfy { CollectionCatalog.hasVerifiedSeed($0) },
-               "80도전 모두 감사 확인 시드")
+               "120도전 모두 감사 확인 시드")
         expect(all.allSatisfy { (0...3).contains($0.difficultyTier) },
                "컬렉션 대표 난이도 0~3")
 
@@ -2600,9 +2511,9 @@ enum SelfTest {
         expect(collectionChallenges.allSatisfy { $0.options.spiderSuits != 4 },
                "컬렉션 스파이더 4무늬 제외")
         let maxScore: [GameKind: Int] = [.klondike: 700, .freeCell: 500, .spider: 1_100,
-                                         .pyramid: 520, .triPeaks: 650]
+                                         .pyramid: 520, .triPeaks: 650, .yukon: 625]
         let minMoves: [GameKind: Int] = [.klondike: 60, .freeCell: 52, .spider: 60,
-                                          .pyramid: 14, .triPeaks: 52]
+                                          .pyramid: 14, .triPeaks: 52, .yukon: 52]
         var goalsAchievable = true
         for challenge in collectionChallenges {
             for goal in challenge.goals {
@@ -2924,24 +2835,45 @@ enum SelfTest {
     }
 
     private static func checkPuzzles() {
-        expect(PuzzleCatalog.all.count == 15, "퍼즐 15개")
-        expect(Set(PuzzleCatalog.all.map(\.id)).count == 15, "퍼즐 id 중복 없음")
-        expect(GameKind.core.allSatisfy { PuzzleCatalog.puzzles(for: $0).count == 3 },
-               "게임당 퍼즐 3개")
-        expect(PuzzleCatalog.all.allSatisfy {
+        let weekStart = WeekClock.start(day: DailyClock.todayKey())
+        let all = PuzzleCatalog.all(weekStart: weekStart)
+        expect(all.count == 18, "퍼즐 18개")
+        expect(Set(all.map(\.id)).count == 18, "퍼즐 id 중복 없음")
+        expect(GameKind.allCases.allSatisfy {
+            PuzzleCatalog.puzzles(for: $0, weekStart: weekStart).count == 3
+        }, "게임당 퍼즐 3개")
+        expect(all.allSatisfy {
             $0.goals.count == 3 && $0.goals[0] == .win && $0.goals[2] == .noHint
         }, "퍼즐 목표 승리+기준+힌트 없이")
-        expect(PuzzleCatalog.all.allSatisfy { $0.parMoves > 0 }, "퍼즐 기준 이동 수")
-        expect(PuzzleCatalog.puzzle(id: "puzzle.klondike#0")?.kind == .klondike, "퍼즐 조회")
-        expect(!PuzzleCatalog.all[0].name.isEmpty, "퍼즐 이름")
-        for puzzle in PuzzleCatalog.all {
-            let verified = CollectionCatalog.challenge(
-                id: "game.\(puzzle.kind.rawValue)#\(puzzle.number - 1)")
-            expect(verified?.challenge.seed == puzzle.seed,
-                   "퍼즐은 검증된 시드 사용", puzzle.id)
+        expect(all.allSatisfy { $0.parMoves > 0 }, "퍼즐 기준 이동 수")
+        expect(PuzzleCatalog.puzzle(id: "puzzle.klondike#0",
+                                    weekStart: weekStart)?.kind == .klondike, "퍼즐 조회")
+        expect(!all[0].name.isEmpty, "퍼즐 이름")
+        expect(PuzzleCatalog.puzzles(for: .yukon, weekStart: weekStart).count == 3,
+               "유콘 퍼즐 3개")
+        for puzzle in all {
+            let slot = puzzle.number - 1
+            let index = PuzzleCatalog.seedIndex(kind: puzzle.kind, slot: slot,
+                                                weekStart: weekStart)
+            if let verified = CollectionCatalog.challenge(
+                id: "game.\(puzzle.kind.rawValue)#\(index)") {
+                expect(verified.challenge.seed == puzzle.seed,
+                       "퍼즐은 검증된 시드 사용", puzzle.id)
+            } else {
+                expect(puzzle.kind == .yukon
+                       && puzzle.seed == DailyClock.seed(
+                           "puzzle|\(puzzle.kind.rawValue)|\(index)"),
+                       "퍼즐 고정 시드 fallback", puzzle.id)
+            }
         }
+        let nextWeek = DailyClock.offset(weekStart, by: 7)
+        let rotated = PuzzleCatalog.all(weekStart: nextWeek)
+        expect(rotated.contains { next in
+            guard let now = all.first(where: { $0.id == next.id }) else { return false }
+            return now.seed != next.seed
+        }, "다음 주 퍼즐 시드 회전")
 
-        var state = PuzzleState()
+        var state = PuzzleState(weekStart: weekStart)
         let id = "puzzle.klondike#0"
         state.record(puzzleID: id, result: DailyResult(outcome: .won, score: 500,
                                                        time: 100, moves: 90,
@@ -2956,6 +2888,11 @@ enum SelfTest {
                                                        met: [true, false, false]))
         expect(state.parCount == 1, "퍼즐 최고 기록 유지")
         expect(state.totalStars == 2, "퍼즐 별 합계")
+        state.sync(weekStart: weekStart)
+        expect(state.solvedCount == 1, "같은 주차 기록 유지")
+        state.sync(weekStart: nextWeek)
+        expect(state.solvedCount == 0 && state.totalStars == 0 && state.weekStart == nextWeek,
+               "주차가 바뀌면 퍼즐 기록 초기화")
     }
 
     private static func checkRanks() {
@@ -3020,7 +2957,8 @@ enum SelfTest {
         expect(!controller.showCollections, "칩: 컬렉션 목록 닫고 판으로")
 
         // 퍼즐: 클론다이크 고정 판을 이겨 기록·앨범 카드까지 확인
-        guard let puzzle = PuzzleCatalog.puzzle(id: "puzzle.klondike#0") else {
+        guard let puzzle = PuzzleCatalog.puzzle(id: "puzzle.klondike#0",
+                                                weekStart: controller.currentWeekStart) else {
             expect(false, "퍼즐 조회")
             return
         }
@@ -3171,6 +3109,19 @@ enum SelfTest {
         expect(controller.activePlayInfo?.mode == .climb
                && controller.activePlayInfo?.paused == true,
                "칩: 일시정지 등반 표시")
+
+        // 일시정지한 등반 판은 예산 우회를 막고, 일반 게임은 막지 않는다.
+        controller.tapStock()
+        expect(!controller.canUndo, "등반: 일시정지한 등반 판은 실행 취소 불가")
+        let climbUndo = controller.climbRun?.stageUndo ?? -1
+        controller.newGame(kind: .spider)
+        controller.tapStock()
+        expect(controller.canUndo, "일반 게임: 등반 일시정지 중에도 실행 취소 가능")
+        controller.undo()
+        expect(controller.climbRun?.stageUndo == climbUndo && !controller.isClimbing,
+               "일반 게임: 실행 취소가 등반 예산을 쓰지 않음")
+        expect(controller.climbRun?.paused == true, "등반: 일반 게임 전환 후에도 일시정지 유지")
+
         controller.resumeActivePlay()
         expect(controller.isClimbing && !controller.showJourney, "칩: 일시정지 등반 재개")
         controller.openJourney(.weekly)

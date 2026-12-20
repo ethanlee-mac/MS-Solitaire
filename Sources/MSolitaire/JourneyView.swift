@@ -998,6 +998,8 @@ struct JourneyView: View {
     // MARK: 퍼즐 랩
 
     private var puzzleTab: some View {
+        let weekStart = controller.currentWeekStart
+        let total = controller.puzzleTotalCount
         let solved = controller.puzzleState.solvedCount
         let par = controller.puzzleState.parCount
 
@@ -1019,7 +1021,7 @@ struct JourneyView: View {
                     HStack(spacing: 8) {
                         Text(L("puzzle.title"))
                             .font(.system(size: 16, weight: .bold))
-                        Text(LF("puzzle.solved", solved, PuzzleCatalog.all.count))
+                        Text(LF("puzzle.solved", solved, total))
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(gold)
                             .padding(.horizontal, 6)
@@ -1031,6 +1033,9 @@ struct JourneyView: View {
                             .padding(.horizontal, 6)
                             .frame(height: 17)
                             .background(Capsule().fill(Color(hex: "#5E4A8C").opacity(0.13)))
+                        Text(LF("puzzle.week", WeekClock.rangeDisplay(start: weekStart)))
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
                     }
                     Text(L("puzzle.rule"))
                         .font(.system(size: 11))
@@ -1056,7 +1061,7 @@ struct JourneyView: View {
     }
 
     private func puzzleSection(_ kind: GameKind) -> some View {
-        let puzzles = controller.puzzles(for: kind)
+        let puzzles = controller.cachedPuzzles(for: kind)
         let solved = puzzles.filter {
             controller.puzzleResult(id: $0.id)?.outcome == .won
         }.count

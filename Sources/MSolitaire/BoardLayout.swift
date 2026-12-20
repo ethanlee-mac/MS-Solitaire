@@ -75,7 +75,6 @@ struct BoardLayout {
         case .klondike: columns = 7
         case .freeCell: columns = 8
         case .spider: columns = 10
-        case .golf: columns = 7
         case .yukon: columns = 7
         case .pyramid, .triPeaks: return nil
         }
@@ -99,7 +98,6 @@ struct BoardLayout {
         case .spider: layout.buildSpider(game)
         case .pyramid: layout.buildPyramid(game)
         case .triPeaks: layout.buildTriPeaks(game)
-        case .golf: layout.buildGolf(game)
         case .yukon: layout.buildYukon(game)
         }
         return layout
@@ -342,43 +340,6 @@ struct BoardLayout {
                            width: Self.cardW, height: Self.cardH)
         slots.append(SlotSpot(pile: PileID(.stock, 0), rect: stockRect, symbol: nil))
         slots.append(SlotSpot(pile: PileID(.waste, 0), rect: wasteRect, symbol: nil))
-        if let top = game.topCard(PileID(.waste, 0)) {
-            cards.append(CardSpot(pile: PileID(.waste, 0),
-                                  index: game.count(PileID(.waste, 0)) - 1,
-                                  rect: wasteRect, card: top, z: 900))
-        }
-        showsWaste = true
-    }
-
-    // MARK: Golf
-
-    private mutating func buildGolf(_ game: BaseGame) {
-        let step = Self.cardW + Metrics.gap
-        let span = CGFloat(Golf.columns) * step - Metrics.gap
-        let left = (Self.designWidth - span) / 2
-        let startY: CGFloat = 52
-
-        for column in 0..<Golf.columns {
-            let id = PileID(.tableau, column)
-            let rect = CGRect(x: left + CGFloat(column) * step, y: startY,
-                              width: Self.cardW, height: Self.cardH)
-            addCards(id, game.pile(id), start: rect.origin,
-                     faceDownDY: 0, faceUpDY: 24)
-        }
-
-        let total = Self.cardW * 2 + Metrics.gap * 2
-        let centerLeft = (Self.designWidth - total) / 2
-        let y: CGFloat = 470
-        stockRect = CGRect(x: centerLeft, y: y, width: Self.cardW, height: Self.cardH)
-        wasteRect = CGRect(x: centerLeft + Self.cardW + Metrics.gap * 2, y: y,
-                           width: Self.cardW, height: Self.cardH)
-        slots.append(SlotSpot(pile: PileID(.stock, 0), rect: stockRect, symbol: nil))
-        slots.append(SlotSpot(pile: PileID(.waste, 0), rect: wasteRect, symbol: nil))
-        if let top = game.topCard(PileID(.stock, 0)) {
-            cards.append(CardSpot(pile: PileID(.stock, 0),
-                                  index: game.count(PileID(.stock, 0)) - 1,
-                                  rect: stockRect, card: top, z: 950))
-        }
         if let top = game.topCard(PileID(.waste, 0)) {
             cards.append(CardSpot(pile: PileID(.waste, 0),
                                   index: game.count(PileID(.waste, 0)) - 1,
