@@ -100,6 +100,12 @@ Requires macOS 14+ and Xcode command line tools.
 
 ## Status
 
+v0.9.0 — Golf is gone and the app now ships six games. The puzzle lab grows to a weekly-rotating 18 puzzles
+(six games × three, Yukon included), mixed collections gain eight more sets (21 collections, 120 challenges),
+Spider no longer loses early while a tableau move remains, and undo on the defeat screen works regardless of
+the climb budget. Settings and How to Play link to the GitHub repository, and a static landing page with
+English/Korean switching lives in `docs/index.html`.
+
 v0.8.2 — the top bar now shows the adventure you are playing (weekly, puzzle, climb, daily, event, or collection)
 as a compact chip. Clicking it returns to that list, and a paused climb resumes its next stage; the bottom
 Adventure button and ⌘J do the same. Yukon hints outline the whole run being moved and draw a dotted arrow
@@ -145,7 +151,7 @@ collections (5 game + 16 mixed, 120 challenges with every seed verified winnable
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
 Card art draws spades/clubs as one filled path (no light seam inside a pip) and keeps the corner index suit clear of the first pip.
 Rules tests 44/44, headless UI/state self-test 990/990, 45 reference screenshots.
-The app is installed at `~/Applications/MS-Solitaire.app` (v0.8.2, build 38).
+The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.0, build 39).
 
 ## Install
 
