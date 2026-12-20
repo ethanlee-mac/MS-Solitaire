@@ -6,7 +6,7 @@ A native macOS solitaire app with six Microsoft Solitaire Collection games and t
 Built with Swift 6, SwiftUI `Canvas`, and SwiftPM. No third-party runtime.
 All deals, challenges, and collections are generated locally — no Microsoft assets, accounts, or online services.
 
-**Links:** [Landing page](docs/index.html) · [GitHub repository](https://github.com/ethanlee-mac/MS-Solitaire) · [Releases](https://github.com/ethanlee-mac/MS-Solitaire/releases)
+**Links:** [Landing page](https://ethanlee-mac.github.io/MS-Solitaire/) · [GitHub repository](https://github.com/ethanlee-mac/MS-Solitaire) · [Releases](https://github.com/ethanlee-mac/MS-Solitaire/releases)
 
 ## Screenshots
 
@@ -16,8 +16,9 @@ All deals, challenges, and collections are generated locally — no Microsoft as
 |---|---|---|---|
 | ![Board](docs/landing/board.png) | ![Settings](docs/landing/settings.png) | ![How to Play](docs/landing/help.png) | ![Icon](docs/landing/icon.png) |
 
-Settings and How to Play link straight to the GitHub repository. The static landing page lives at
-[`docs/index.html`](docs/index.html) and supports English and Korean.
+Settings and How to Play link straight to the GitHub repository. The static landing page is live at
+[ethanlee-mac.github.io/MS-Solitaire](https://ethanlee-mac.github.io/MS-Solitaire/) (source: `docs/index.html`)
+and supports English and Korean.
 
 ## Games
 

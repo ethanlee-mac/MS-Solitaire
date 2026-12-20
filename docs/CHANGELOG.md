@@ -15,6 +15,7 @@
 - **랜딩 페이지**: `docs/index.html`을 추가했다. 실제 플레이·보드·설정·도움말·아이콘 캡처 5장을
   `docs/landing/*.png`로 두고, 외부 런타임·폰트 없이 정적 HTML+CSS+소량 JS로 만들었다.
   오른쪽 위에서 한국어/English를 전환하며 선택을 기억한다. GitHub Releases와 직접 설치만 안내한다.
+  GitHub Pages(`main`의 `/docs`)로 공개해 https://ethanlee-mac.github.io/MS-Solitaire/ 에서 볼 수 있다.
 - **문서**: `README.md`·`README.ko.md`에 랜딩·GitHub 링크와 스크린샷 표를 넣고, `docs/DESIGN.md` §13에
   링크·랜딩 규칙을 적었다.
 - **검사**: 규칙 44/44 · 자체 검사 990/990.
