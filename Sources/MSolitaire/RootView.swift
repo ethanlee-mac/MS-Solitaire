@@ -484,7 +484,7 @@ struct RootView: View {
                 controller.showStats = true
             }
             ChromeButton(title: L("action.journey"), systemImage: "map") {
-                controller.resumeActivePlay()
+                controller.openAdventure()
             }
             ChromeButton(title: L("action.collections"), systemImage: "square.stack.3d.up") {
                 controller.showCollections = true

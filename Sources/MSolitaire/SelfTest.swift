@@ -2956,6 +2956,15 @@ enum SelfTest {
         controller.resumeActivePlay()
         expect(!controller.showCollections, "칩: 컬렉션 목록 닫고 판으로")
 
+        // 하단 `모험` 버튼·⌘J는 컬렉션 진행 중에도 컬렉션 시트가 아니라 모험 화면을 연다.
+        controller.openAdventure()
+        expect(controller.showJourney && controller.journeyTab == .weekly
+               && !controller.showCollections,
+               "모험 버튼: 컬렉션 진행 중에도 모험 화면 열기")
+        controller.resumeActivePlay()
+        expect(!controller.showJourney && !controller.showCollections,
+               "모험 버튼: 열린 모험 시트 닫고 판으로")
+
         // 퍼즐: 클론다이크 고정 판을 이겨 기록·앨범 카드까지 확인
         guard let puzzle = PuzzleCatalog.puzzle(id: "puzzle.klondike#0",
                                                 weekStart: controller.currentWeekStart) else {

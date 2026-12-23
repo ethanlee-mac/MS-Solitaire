@@ -1706,6 +1706,13 @@ final class GameController: ObservableObject {
         openActivePlayHub()
     }
 
+    /// 하단 `모험` 버튼과 메뉴의 `모험`(⌘J). 진행 중인 도전과 무관하게 모험 화면을 연다.
+    /// 진행 중인 모험의 목록으로 돌아가는 것은 상단 '지금 하는 모험' 칩(`resumeActivePlay`)의 역할이다.
+    func openAdventure() {
+        dismissPlaySheets()
+        openJourney(.weekly)
+    }
+
     /// 진행 중인 모험의 목록 화면을 연다. 주간·퍼즐·등반은 모험 시트, 수집은 컬렉션 시트.
     func openActivePlayHub() {
         switch activePlayInfo?.mode {
