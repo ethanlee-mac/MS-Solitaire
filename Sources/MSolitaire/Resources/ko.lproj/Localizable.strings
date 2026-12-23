@@ -125,7 +125,7 @@
 "settings.reset.stats" = "통계 초기화";
 "settings.reset.progress" = "진행 초기화";
 "settings.appearance.note" = "더 많은 탁자와 카드 뒷면은 별 클럽에서 열립니다.";
-"settings.about" = "MS-Solitaire 0.9.0 · macOS 14+";
+"settings.about" = "MS-Solitaire 0.9.1 · macOS 14+";
 "settings.github" = "GitHub 저장소";
 
 "theme.green" = "클래식 초록";
