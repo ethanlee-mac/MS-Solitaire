@@ -473,7 +473,8 @@ enum PuzzleCatalog {
                 let verified = CollectionCatalog.challenge(
                     id: "game.\(kind.rawValue)#\(seedIndex)")?.challenge
                 let seed = verified?.seed
-                    ?? DailyClock.seed("puzzle|\(kind.rawValue)|\(seedIndex)")
+                    ?? VerifiedSeeds.seed(kind: kind, options: .standard,
+                                          index: UInt64(seedIndex))
                 return PuzzleDef(id: "puzzle.\(kind.rawValue)#\(slot)",
                                  kind: kind,
                                  seed: seed,
@@ -502,7 +503,8 @@ enum PuzzleCatalog {
                 let verified = CollectionCatalog.challenge(
                     id: "game.\(kind.rawValue)#\(seedIndex)")?.challenge
                 let seed = verified?.seed
-                    ?? DailyClock.seed("puzzle|\(kind.rawValue)|\(seedIndex)")
+                    ?? VerifiedSeeds.seed(kind: kind, options: .standard,
+                                          index: UInt64(seedIndex))
                 return PuzzleDef(id: "audit.\(kind.rawValue)#\(seedIndex)",
                                  kind: kind,
                                  seed: seed,

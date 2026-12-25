@@ -553,6 +553,7 @@ enum SelfTest {
         checkWinFlow()
         checkStatsModel()
         checkChallenges()
+        checkVerifiedSeeds()
         checkStarClub()
         checkAchievements()
         checkDailyFlow()
@@ -1440,6 +1441,53 @@ enum SelfTest {
     private static func result(stars: Int, outcome: DailyOutcome = .won) -> DailyResult {
         DailyResult(outcome: outcome, score: 800, time: 120, moves: 50,
                     met: (0..<3).map { $0 < stars })
+    }
+
+    private static func checkVerifiedSeeds() {
+        for variant in VerifiedSeedVariant.allCases {
+            let pool = VerifiedSeeds.pool(for: variant)
+            expect(!pool.isEmpty, "검증 시드 풀 비어 있지 않음", variant.rawValue)
+            expect(Set(pool).count == pool.count, "검증 시드 중복 없음", variant.rawValue)
+            expect(pool.contains(VerifiedSeeds.seed(for: variant,
+                                                   index: UInt64(pool.count))),
+                   "검증 시드 인덱스 순환", variant.rawValue)
+            expect(VerifiedSeeds.seed(kind: variant.kind, options: variant.options,
+                                      index: 0) == pool[0],
+                   "게임·옵션으로 검증 시드 선택", variant.rawValue)
+            expect(Set(pool).count == VerifiedSeeds.count(for: variant),
+                   "검증 시드 개수 일치", variant.rawValue)
+        }
+        var dailyOK = true
+        var eventOK = true
+        for offset in 0..<120 {
+            let day = DailyClock.offset("2026-01-01", by: offset)
+            for kind in GameKind.allCases {
+                let daily = DailyChallenge.make(day: day, kind: kind)
+                dailyOK = dailyOK && VerifiedSeeds.pool(kind: kind,
+                                                        options: daily.options)
+                    .contains(daily.seed)
+            }
+            let event = DailyEvent.make(day: day)
+            eventOK = eventOK && VerifiedSeeds.pool(kind: event.kind,
+                                                    options: event.options)
+                .contains(event.seed)
+        }
+        expect(dailyOK, "일일 도전은 검증 시드 풀 사용")
+        expect(eventOK, "오늘의 이벤트는 검증 시드 풀 사용")
+        var climbOK = true
+        for lap in 1...6 {
+            for stage in 0..<5 {
+                let kind = ClimbPlan.kind(lap: lap, stage: stage)
+                let options = ClimbPlan.options(lap: lap, kind: kind)
+                for attempt in 0..<3 {
+                    let seed = ClimbPlan.seed(runSeed: 42, lap: lap,
+                                              stage: stage, attempt: attempt)
+                    climbOK = climbOK && VerifiedSeeds.pool(kind: kind,
+                                                            options: options).contains(seed)
+                }
+            }
+        }
+        expect(climbOK, "무한 등반은 검증 시드 풀 사용")
     }
 
     private static func checkChallenges() {
@@ -2861,9 +2909,9 @@ enum SelfTest {
                        "퍼즐은 검증된 시드 사용", puzzle.id)
             } else {
                 expect(puzzle.kind == .yukon
-                       && puzzle.seed == DailyClock.seed(
-                           "puzzle|\(puzzle.kind.rawValue)|\(index)"),
-                       "퍼즐 고정 시드 fallback", puzzle.id)
+                       && puzzle.seed == VerifiedSeeds.seed(
+                           kind: puzzle.kind, options: .standard, index: UInt64(index)),
+                       "퍼즐 검증 시드 fallback", puzzle.id)
             }
         }
         let nextWeek = DailyClock.offset(weekStart, by: 7)

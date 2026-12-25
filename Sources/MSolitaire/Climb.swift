@@ -111,12 +111,16 @@ enum ClimbPlan {
     }
 
     /// 런 시드 + 랩·단계·시도로 단계 배분을 고정한다.
+    /// 반환되는 시드는 항상 해당 게임·옵션의 승리 검증 시드 풀에서 고른다.
     static func seed(runSeed: UInt64, lap: Int, stage: Int, attempt: Int) -> UInt64 {
+        let kind = ClimbPlan.kind(lap: lap, stage: stage)
+        let options = ClimbPlan.options(lap: lap, kind: kind)
         var z = runSeed
         z = mix(z ^ (UInt64(bitPattern: Int64(lap)) &* 0x9E37_79B9_7F4A_7C15))
         z = mix(z ^ (UInt64(bitPattern: Int64(stage)) &* 0xC2B2_AE3D_27D4_EB4F))
-        z = mix(z ^ (UInt64(bitPattern: Int64(attempt)) &* 0x1656_67B1_9E37_79F9))
-        return z == 0 ? 0x5EED_0000_0000_0001 : z
+        // 재시도 횟수는 풀 인덱스를 한 칸씩 옮겨 항상 다른 검증 판을 준다.
+        let shift = UInt64(bitPattern: Int64(max(0, attempt)))
+        return VerifiedSeeds.seed(kind: kind, options: options, index: z &+ shift)
     }
 
     /// 일일 등반 시드. 날짜 문자열이 같으면 같은 런이 된다.
