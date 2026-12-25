@@ -464,7 +464,9 @@ final class GameController: ObservableObject {
         } else {
             let options = GameOptions(klondikeDraw: loadedSettings.klondikeDraw,
                                       spiderSuits: loadedSettings.spiderSuits)
-            startGame = GameFactory.make(kind: startKind, seed: GameFactory.randomSeed(), options: options)
+            startGame = GameFactory.make(kind: startKind,
+                                         seed: VerifiedSeeds.randomSeed(kind: startKind, options: options),
+                                         options: options)
         }
 
         if !loadedStats.games.isEmpty {
@@ -655,7 +657,9 @@ final class GameController: ObservableObject {
         }
         let options = requested ?? GameOptions(klondikeDraw: settings.klondikeDraw,
                                                spiderSuits: settings.spiderSuits)
-        game = GameFactory.make(kind: target, seed: GameFactory.randomSeed(), options: options)
+        game = GameFactory.make(kind: target,
+                                seed: VerifiedSeeds.randomSeed(kind: target, options: options),
+                                options: options)
         gameDay = today
         pendingOptions = nil
         clearActionState()
@@ -803,7 +807,11 @@ final class GameController: ObservableObject {
             return stages[parsed.stage].seed
         case .puzzle:
             return PuzzleCatalog.puzzle(id: challenge.id, weekStart: weekStart)?.seed
-        case .daily, .event, .climb:
+        case .daily:
+            return DailyChallenge.make(day: challenge.id, kind: challenge.gameKind).seed
+        case .event:
+            return DailyEvent.make(day: challenge.id).seed
+        case .climb:
             return nil
         }
     }

@@ -688,6 +688,38 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(game.moves, report.steps.count)
     }
 
+    func testVerifiedSeedsCoverEveryOption() {
+        for variant in VerifiedSeedVariant.allCases {
+            let pool = VerifiedSeeds.pool(for: variant)
+            XCTAssertFalse(pool.isEmpty, variant.rawValue)
+            XCTAssertEqual(Set(pool).count, pool.count, variant.rawValue)
+            XCTAssertEqual(VerifiedSeeds.seed(kind: variant.kind,
+                                              options: variant.options, index: 0),
+                           pool[0], variant.rawValue)
+            let wrapped = VerifiedSeeds.seed(for: variant, index: UInt64(pool.count) + 2)
+            XCTAssertTrue(pool.contains(wrapped), variant.rawValue)
+        }
+        XCTAssertEqual(VerifiedSeedVariant(kind: .klondike,
+                                           options: GameOptions(klondikeDraw: 1)).rawValue,
+                       "klondike.1")
+        XCTAssertEqual(VerifiedSeedVariant(kind: .klondike,
+                                           options: GameOptions(klondikeDraw: 3)).rawValue,
+                       "klondike.3")
+        XCTAssertEqual(VerifiedSeedVariant(kind: .spider,
+                                           options: GameOptions(spiderSuits: 1)).rawValue,
+                       "spider.1")
+        XCTAssertEqual(VerifiedSeedVariant(kind: .spider,
+                                           options: GameOptions(spiderSuits: 2)).rawValue,
+                       "spider.2")
+        XCTAssertEqual(VerifiedSeedVariant(kind: .spider,
+                                           options: GameOptions(spiderSuits: 4)).rawValue,
+                       "spider.4")
+        for kind in [GameKind.freeCell, .pyramid, .triPeaks, .yukon] {
+            XCTAssertFalse(VerifiedSeeds.pool(kind: kind, options: .standard).isEmpty,
+                           kind.rawValue)
+        }
+    }
+
     func testFactoryMakesEveryGame() {
         for kind in GameKind.allCases {
             let game = GameFactory.make(kind: kind, seed: 2026)

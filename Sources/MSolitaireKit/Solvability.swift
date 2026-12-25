@@ -1522,16 +1522,18 @@ private final class SpiderSolver {
                             stockRemaining: stock.count, completed: 0)
         normalize(&initial)
         // 4무늬처럼 같은 무늬 런이 드문 판은 다양한 줄기를 유지하는 빔 탐색이 강하다.
+        // 그리디가 노드 예산을 다 써 버리면 뒤의 빔·최선 우선 탐색이 시작도 못 하므로
+        // 그리디에는 예산의 일부만 준다.
         if suits >= 2 {
-            let restarts = suits >= 4 ? max(1_200, nodeLimit / 120)
-                                       : max(700, nodeLimit / 220)
-            if greedy(initial, restarts: restarts) {
+            let restarts = suits >= 4 ? 600 : max(700, nodeLimit / 220)
+            let budget = suits >= 4 ? nodeLimit / 3 : nodeLimit
+            if greedy(initial, restarts: restarts, nodeBudget: budget) {
                 return solvedResult()
             }
-        } else if greedy(initial, restarts: 260) {
+        } else if greedy(initial, restarts: 260, nodeBudget: nodeLimit) {
             return solvedResult()
         }
-        if suits >= 2, beamSearch(initial, width: 200) {
+        if suits >= 2, beamSearch(initial, width: suits >= 4 ? 600 : 200) {
             return solvedResult()
         }
         if suits >= 2, greedyLookahead(initial, restarts: 100) {
@@ -1666,14 +1668,16 @@ private final class SpiderSolver {
         }
     }
 
-    private func greedy(_ initial: State, restarts: Int) -> Bool {
+    private func greedy(_ initial: State, restarts: Int, nodeBudget: Int) -> Bool {
         for restart in 0..<restarts {
+            if nodes > nodeBudget { return false }
             var state = initial
             var seen: Set<State> = [state]
             var history: [SolverStep.Kind] = []
             var rng = SeededRandom(seed: seed &+ UInt64(restart &* 15485863))
             let weights = Weights.random(&rng)
             for _ in 0..<420 {
+                if nodes > nodeBudget { return false }
                 if state.completed == 8 {
                     bestDepth = max(bestDepth, restart)
                     if recordSteps { solutionSteps = history }

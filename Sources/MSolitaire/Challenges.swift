@@ -208,12 +208,17 @@ struct DailyChallenge: Equatable, Sendable {
     let difficultyTier: Int
 
     static func make(day: String, kind: GameKind) -> DailyChallenge {
-        let seed = DailyClock.seed("daily|\(day)|\(kind.rawValue)")
-        let built = makeGoalsAndTier(kind: kind, seed: seed, event: false)
+        let options = kind.defaultOptions
+        // 날짜 순번으로 검증 시드 풀을 돌려 같은 날에는 항상 풀 수 있는 판이 나온다.
+        let ordinal = max(0, DailyClock.dayOrdinal(day))
+        let seed = VerifiedSeeds.seed(kind: kind, options: options,
+                                      index: UInt64(ordinal))
+        let goalSeed = DailyClock.seed("daily|\(day)|\(kind.rawValue)")
+        let built = makeGoalsAndTier(kind: kind, seed: goalSeed, event: false)
         return DailyChallenge(day: day,
                               kind: kind,
                               seed: seed,
-                              options: kind.defaultOptions,
+                              options: options,
                               goals: built.goals,
                               difficultyTier: built.tier)
     }
@@ -307,7 +312,7 @@ struct DailyEvent: Equatable, Sendable {
         let count = GameKind.allCases.count
         let index = ((ordinal % count) + count) % count
         let kind = GameKind.allCases[index]
-        let seed = DailyClock.seed("event|\(day)|\(kind.rawValue)")
+        let originalSeed = DailyClock.seed("event|\(day)|\(kind.rawValue)")
 
         var options = kind.defaultOptions
         var ruleKey = "event.rule.standard"
@@ -329,8 +334,18 @@ struct DailyEvent: Equatable, Sendable {
             break
         }
 
+        // 게임이 다시 등장할 때마다(그리고 룰 변형이 한 바퀴 돌 때마다) 검증 시드 풀을
+        // 순서대로 돌려 같은 날에는 항상 풀 수 있는 판이 나오게 한다.
+        let cycle: Int
+        switch kind {
+        case .klondike: cycle = 2
+        case .spider: cycle = 3
+        default: cycle = 1
+        }
+        let seedIndex = UInt64(max(0, occurrence / cycle))
+        let seed = VerifiedSeeds.seed(kind: kind, options: options, index: seedIndex)
         let built = DailyChallenge.makeGoalsAndTier(kind: kind,
-                                                    seed: seed ^ 0x9E37_79B9_7F4A_7C15,
+                                                    seed: originalSeed ^ 0x9E37_79B9_7F4A_7C15,
                                                     event: true)
         let optionBump: Int
         switch kind {

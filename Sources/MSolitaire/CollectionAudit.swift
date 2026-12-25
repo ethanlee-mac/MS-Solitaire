@@ -145,6 +145,12 @@ enum CollectionAudit {
             }
             return auditPuzzles(depthPenalty: penalty, nodeLimit: limit, only: only)
         }
+        if args.contains("--audit-verified") {
+            let limit = args.firstIndex(of: "--node-limit").flatMap { i in
+                i + 1 < args.count ? Int(args[i + 1]) : nil
+            } ?? 2_500_000
+            return auditVerified(nodeLimit: limit)
+        }
         if args.contains("--audit-goals") {
             let penalty = args.firstIndex(of: "--depth-penalty").flatMap { i in
                 i + 1 < args.count ? Int(args[i + 1]) : nil
@@ -168,6 +174,57 @@ enum CollectionAudit {
             }
         }
         return audit()
+    }
+
+    // MARK: 검증 시드 풀 감사
+
+    /// `--audit-verified`: 모든 게임·옵션 변형의 검증 시드 풀을 다시 풀어 확인한다.
+    private static func auditVerified(nodeLimit: Int) -> Int32 {
+        setvbuf(stdout, nil, _IONBF, 0)
+        let variants = VerifiedSeedVariant.allCases
+        let total = variants.reduce(0) { $0 + VerifiedSeeds.count(for: $1) }
+        print("VERIFIED SEED AUDIT — \(variants.count) variants, \(total) seeds, "
+            + "nodeLimit \(nodeLimit)")
+        var failures = 0
+        var results: [[String: Any]] = []
+        for variant in variants {
+            let seeds = VerifiedSeeds.pool(for: variant)
+            let options = variant.options
+            var solvedSeeds: [String] = []
+            var failedSeeds: [String] = []
+            for seed in seeds {
+                let report = Solvability.solve(kind: variant.kind, seed: seed,
+                                               options: options, nodeLimit: nodeLimit)
+                if report.solved {
+                    solvedSeeds.append(String(seed))
+                } else {
+                    failedSeeds.append(String(seed))
+                }
+            }
+            failures += failedSeeds.count
+            print("\(variant.rawValue): \(solvedSeeds.count)/\(seeds.count) solved"
+                + (failedSeeds.isEmpty ? "" : " FAILED \(failedSeeds)"))
+            results.append([
+                "variant": variant.rawValue,
+                "kind": variant.kind.rawValue,
+                "draw": options.klondikeDraw,
+                "suits": options.spiderSuits,
+                "poolSize": seeds.count,
+                "solved": solvedSeeds.count,
+                "seeds": solvedSeeds,
+                "failed": failedSeeds,
+            ])
+        }
+        let url = URL(fileURLWithPath: "docs/verified-seeds.json")
+        if let data = try? JSONSerialization.data(withJSONObject: results,
+                                                  options: [.prettyPrinted, .sortedKeys]) {
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try? data.write(to: url)
+        }
+        print("RESULT — \(total - failures)/\(total) solved, failures \(failures)")
+        return failures == 0 ? 0 : 1
     }
 
     // MARK: 퍼즐 재생 감사
