@@ -1,7 +1,7 @@
 # DESIGN — MS-Solitaire
 
 > design_profile: **custom** (Microsoft Solitaire Collection 참고, macOS 14+)
-> 기준일 2026-12-26 · 앱 v0.9.1 (빌드 40)
+> 기준일 2026-12-26 · 앱 v0.9.2 (빌드 41)
 
 ## 1. 디자인 방향
 - 클래식 솔리테어 탁자: 짙은 초록 펠트 + 위에서 내려오는 부드러운 빛 + 가장자리 비네트.

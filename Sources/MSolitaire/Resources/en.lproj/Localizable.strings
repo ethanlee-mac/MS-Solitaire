@@ -127,7 +127,7 @@
 "settings.reset.stats" = "Reset Statistics";
 "settings.reset.progress" = "Reset Progress";
 "settings.appearance.note" = "More tables and card backs unlock in the Star Club.";
-"settings.about" = "MS-Solitaire 0.9.1 · macOS 14+";
+"settings.about" = "MS-Solitaire 0.9.2 · macOS 14+";
 "settings.github" = "GitHub Repository";
 
 "theme.green" = "Classic green";

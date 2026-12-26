@@ -6,9 +6,9 @@
   - 규칙·수치 정본: `AGENTS.local.md` §4(규칙은 Kit, 저장은 `GameController` 경유 JSON atomic, UI 문구는 `Resources/{en,ko}.lproj/Localizable.strings`), `docs/DESIGN.md` 토큰·치수, `docs/plans/PLAN_refactor_20261226.md`.
   - 예외·가드: 규칙(게임 판정) 변경은 `swift test`·`--selftest` 동반, UI/UX 변경은 수정안 확인 후 편집(버그·명백한 정합 제외), 앱 스토어 배포 금지, 설치본은 사용자 확인 후 `~/Applications`만 덮어쓰기.
 - **지원 언어/i18n**: `en`(기본)+`ko`, `Sources/MSolitaire/Resources/en.lproj/Localizable.strings`·`ko.lproj/Localizable.strings` 키 1:1 유지.
-- **[진행]** ① 문서 동기화 · ② Kit/저장 버그·timeout undo 회귀(`swift test` 55/55, `--selftest` 1071/1071) ·
+- **[DONE]** ① 문서 동기화 · ② Kit/저장 버그·timeout undo 회귀(`swift test` 55/55, `--selftest` 1071/1071) ·
   ③ 성능 1차(카드 Path 캐시·프레임 반복 조회 제거·퍼즐/컬렉션 캐시·bench 메모리/Cold Start) · ④ 저장 스냅숏 정합 완료.
-- **[NEXT]** 최종 리뷰·문서 갱신 → 커밋/PR. 광역 `@Published` 분리는 프레임 예산(16.7ms) 내라 보류 기록.
+- **머지**: PR #56 → `main` `8aada28` (2026-12-26). 릴리스 v0.9.2(41). 광역 `@Published` 분리는 프레임 예산(16.7ms) 내라 보류 기록.
 
 ## 기준선 (2026-12-26)
 - 브랜치: `main` `aecc207`(카드 코너 인덱스 수정 커밋, 태그 `pre-refactor-20261226`) → 작업 브랜치 `refactor/mass-20261226`.
