@@ -389,19 +389,20 @@ struct BoardView: View {
             drawSlot(&ctx, rect: slot.rect, theme: theme, symbol: slot.symbol)
         }
 
-        if controller.game.count(PileID(.stock, 0)) > 0, layout.stockRect != .zero {
+        let stockCount = controller.game.count(PileID(.stock, 0))
+        if stockCount > 0, layout.stockRect != .zero {
             drawBack(&ctx, rect: layout.stockRect)
-            drawStockCount(&ctx, count: controller.game.count(PileID(.stock, 0)),
-                           rect: layout.stockRect)
+            drawStockCount(&ctx, count: stockCount, rect: layout.stockRect)
         }
 
         let moving = movingIDs()
+        let treasureHunt = controller.activeTreasureHunt
         for spot in layout.cards {
             if let drag, spot.pile == drag.pile, spot.index >= drag.index { continue }
             if moving.contains(spot.card.id) { continue }
             if spot.card.isFaceUp {
                 drawCardFace(&ctx, card: spot.card, rect: spot.rect,
-                             treasure: controller.isTreasure(spot.card))
+                             treasure: treasureHunt?.isTreasure(spot.card) ?? false)
             } else {
                 drawBack(&ctx, rect: spot.rect)
             }
@@ -423,7 +424,7 @@ struct BoardView: View {
                 let rect = base.offsetBy(dx: drag.translation.width,
                                          dy: drag.translation.height)
                 drawCardFace(&ctx, card: card, rect: rect,
-                             treasure: controller.isTreasure(card))
+                             treasure: treasureHunt?.isTreasure(card) ?? false)
             }
         }
 
@@ -432,6 +433,7 @@ struct BoardView: View {
 
     private func drawMotion(_ ctx: inout GraphicsContext) {
         guard let motion else { return }
+        let treasureHunt = controller.activeTreasureHunt
         for item in motion.items {
             let p = progress(item, elapsed: motion.elapsed)
             guard p > 0 else { continue }
@@ -439,15 +441,14 @@ struct BoardView: View {
             let eased = easeOut(p)
             let rect = interpolate(item.from, item.to, eased)
             var local = ctx
+            let treasure = treasureHunt?.isTreasure(item.card) ?? false
             switch item.kind {
             case .move:
                 if p >= 1 { continue }
-                drawCardFace(&local, card: item.card, rect: rect,
-                             treasure: controller.isTreasure(item.card))
+                drawCardFace(&local, card: item.card, rect: rect, treasure: treasure)
             case .remove:
                 local.opacity = 1 - eased
-                drawCardFace(&local, card: item.card, rect: rect,
-                             treasure: controller.isTreasure(item.card))
+                drawCardFace(&local, card: item.card, rect: rect, treasure: treasure)
             }
         }
     }

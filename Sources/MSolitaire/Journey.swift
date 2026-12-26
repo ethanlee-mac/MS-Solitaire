@@ -465,7 +465,40 @@ enum PuzzleCatalog {
         return wrapped < 0 ? wrapped + seedsPerGame : wrapped
     }
 
-    static func all(weekStart: String) -> [PuzzleDef] {
+    /// 주차별 퍼즐 목록은 한 주 동안 고정이므로 마지막 주차 결과를 재사용한다.
+    /// 화면을 다시 그릴 때마다 18개 시드를 새로 검증하지 않게 한다.
+    private final class WeekCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var weekStart: String?
+        private var defs: [PuzzleDef] = []
+        private var byID: [String: PuzzleDef] = [:]
+
+        private func reloadIfNeeded(weekStart: String) {
+            guard self.weekStart != weekStart else { return }
+            let built = PuzzleCatalog.buildAll(weekStart: weekStart)
+            self.weekStart = weekStart
+            defs = built
+            byID = Dictionary(uniqueKeysWithValues: built.map { ($0.id, $0) })
+        }
+
+        func all(weekStart: String) -> [PuzzleDef] {
+            lock.lock()
+            defer { lock.unlock() }
+            reloadIfNeeded(weekStart: weekStart)
+            return defs
+        }
+
+        func puzzle(id: String, weekStart: String) -> PuzzleDef? {
+            lock.lock()
+            defer { lock.unlock() }
+            reloadIfNeeded(weekStart: weekStart)
+            return byID[id]
+        }
+    }
+
+    private static let weekCache = WeekCache()
+
+    private static func buildAll(weekStart: String) -> [PuzzleDef] {
         GameKind.allCases.flatMap { kind -> [PuzzleDef] in
             let par = pars[kind] ?? []
             return (0..<perGame).map { slot in
@@ -487,8 +520,12 @@ enum PuzzleCatalog {
         }
     }
 
+    static func all(weekStart: String) -> [PuzzleDef] {
+        weekCache.all(weekStart: weekStart)
+    }
+
     static func puzzle(id: String, weekStart: String) -> PuzzleDef? {
-        all(weekStart: weekStart).first { $0.id == id }
+        weekCache.puzzle(id: id, weekStart: weekStart)
     }
 
     static func puzzles(for kind: GameKind, weekStart: String) -> [PuzzleDef] {

@@ -430,7 +430,9 @@ enum SelfTest {
             try? FileManager.default.removeItem(atPath: temp)
         }
 
+        let coldStart = CACurrentMediaTime()
         let controller = GameController()
+        let coldStartMs = (CACurrentMediaTime() - coldStart) * 1_000
         controller.newGame(kind: .spider)
         let count = controller.game.piles.reduce(0) { $0 + $1.cards.count }
 
@@ -499,9 +501,25 @@ enum SelfTest {
         }
         let retryMs = (CACurrentMediaTime() - start) * 1_000 / Double(retryLoops)
 
-        print(String(format: "BENCH spider %d장 · layout %.2f ms · board %.2f ms · root %.2f ms · encode %.2f ms · retry %.2f ms",
-                     count, layoutMs, boardMs, rootMs, encodeMs, retryMs))
+        let memoryMB = footprintMB()
+        print(String(format: "BENCH spider %d장 · layout %.2f ms · board %.2f ms · root %.2f ms · encode %.2f ms · retry %.2f ms · memory %.1f MB · cold %.2f ms",
+                     count, layoutMs, boardMs, rootMs, encodeMs, retryMs,
+                     memoryMB, coldStartMs))
         return 0
+    }
+
+    /// 이 프로세스의 실제 메모리 사용량(phys_footprint, MB). 성능 예산 300MB 판정에 쓴다.
+    private static func footprintMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return Double(info.phys_footprint) / 1_048_576
     }
 
     private static func write<V: View>(view: V, to url: URL) {
@@ -575,6 +593,7 @@ enum SelfTest {
         checkAutoPlay()
         checkRestart()
         checkClock()
+        checkTimeoutUndo()
         checkCardArt()
         checkCardBackBitmap()
         checkRender()
@@ -1222,19 +1241,16 @@ enum SelfTest {
 
     private static func checkSaveRestore() {
         let controller = GameController()
-        controller.newGame(kind: .freeCell)
-        clear(controller.game)
-        put(controller.game, .tableau, 0, [card(.ten, .clubs), card(.nine, .spades)])
-        put(controller.game, .tableau, 1, [card(.ten, .diamonds)])
-        controller.bump()
-        controller.tap(pile: PileID(.tableau, 0), index: 1)
-        controller.tap(pile: PileID(.tableau, 1), index: 0)
+        controller.newGame(kind: .klondike)
+        controller.tapStock()
+        expect(controller.game.moves > 0, "저장 전 실제 이동")
         controller.saveNow()
 
         let restored = GameController()
-        expect(restored.kind == .freeCell, "저장된 게임 종류 복원", restored.kind.rawValue)
-        expect(restored.game.pile(PileID(.tableau, 1)).count == 2, "저장된 판 복원",
-               "\(restored.game.pile(PileID(.tableau, 1)).count)")
+        expect(restored.kind == .klondike, "저장된 게임 종류 복원", restored.kind.rawValue)
+        expect(restored.game.snapshot().piles == controller.game.snapshot().piles
+               && restored.game.moves == controller.game.moves,
+               "저장된 판 복원")
 
         // 감사로 시드가 바뀐 도전은 아직 둔 수가 없으면 새 시드로 다시 배분한다.
         let catalogID = "game.pyramid#3"
@@ -1259,6 +1275,34 @@ enum SelfTest {
             redealt.newGame(kind: .klondike)
         } else {
             expect(false, "저장 파일 읽기")
+        }
+
+        // 손상 JSON과 구조가 틀린 세이브는 백업하고 새 판으로 시작한다.
+        let dataDir = saveURL.deletingLastPathComponent()
+        let backupNames: () -> [String] = {
+            ((try? FileManager.default.contentsOfDirectory(
+                at: dataDir, includingPropertiesForKeys: nil))?
+                .map(\.lastPathComponent).filter { $0.hasPrefix("save.json.corrupt-") }) ?? []
+        }
+        try? Data("{not json".utf8).write(to: saveURL, options: [.atomic])
+        let afterCorrupt = GameController()
+        expect(afterCorrupt.kind == .klondike && afterCorrupt.game.status == .playing,
+               "손상 save.json이면 새 판으로 시작")
+        let afterCorruptBackups = backupNames().count
+        expect(afterCorruptBackups > 0, "손상 save.json 백업 보존")
+        afterCorrupt.newGame(kind: .klondike)
+        if let data = try? Data(contentsOf: saveURL),
+           var saved = try? JSONDecoder().decode(SavedGame.self, from: data),
+           let index = saved.snapshot.piles.firstIndex(where: { !$0.cards.isEmpty }) {
+            saved.snapshot.piles[index].cards.removeLast()
+            if let encoded = try? JSONEncoder().encode(saved) {
+                try? encoded.write(to: saveURL, options: [.atomic])
+            }
+            let rejected = GameController()
+            expect(backupNames().count > afterCorruptBackups, "구조가 틀린 세이브도 백업")
+            expect(rejected.game.status == .playing, "잘못된 세이브는 복원하지 않음")
+        } else {
+            expect(false, "세이브 구조 검증 준비")
         }
     }
 
@@ -1793,7 +1837,7 @@ enum SelfTest {
                "레벨 1 탁자 3종", "\(controller.availableTableKeys)")
         expect(controller.availableBackKeys == ["lattice", "rays", "dots"],
                "레벨 1 뒷면 3종", "\(controller.availableBackKeys)")
-        expect(controller.dailyStarsPossible == 25, "하루 최대 별 25")
+        expect(controller.dailyStarsPossible == 29, "하루 최대 별 29(6게임·보물 6)")
     }
 
     private static func checkDailyWin() {
@@ -2150,6 +2194,27 @@ enum SelfTest {
         expect(mover.game.pile(PileID(.tableau, 2)).isEmpty,
                "자동 이동 후 원래 열 비움")
 
+        // 플레이어의 수와 뒤따르는 자동 이동은 실행 취소 1회로 함께 되돌린다.
+        let combined = GameController()
+        combined.newGame(kind: .freeCell)
+        combined.settings.autoMoveEnabled = true
+        combined.settings.autoFinishEnabled = false
+        clear(combined.game)
+        put(combined.game, .foundation, 0, [card(.ace, .spades)])
+        put(combined.game, .foundation, 1, [card(.ace, .hearts), card(.two, .hearts)])
+        put(combined.game, .foundation, 2, [card(.ace, .diamonds), card(.two, .diamonds)])
+        put(combined.game, .tableau, 0, [card(.two, .spades)])
+        put(combined.game, .tableau, 1, [card(.three, .spades)])
+        combined.bump()
+        combined.doubleTap(pile: PileID(.tableau, 0), index: 0)
+        expect(combined.game.topCard(PileID(.foundation, 0))?.rank == .three,
+               "플레이어 수 뒤 자동 이동")
+        combined.undo()
+        expect(combined.game.pile(PileID(.tableau, 0)).count == 1
+               && combined.game.pile(PileID(.tableau, 1)).count == 1
+               && combined.game.topCard(PileID(.foundation, 0))?.rank == .ace,
+               "플레이어 수와 자동 이동은 실행 취소 1회")
+
         // 5는 반대색 파운데이션이 4에 못 미치면 올리지 않는다.
         let cautious = GameController()
         cautious.newGame(kind: .klondike)
@@ -2263,21 +2328,48 @@ enum SelfTest {
         expect(!controller.hasStartedClock, "새 게임도 첫 이동을 기다림")
 
         // 저장 복원: 이동이 있었던 판만 시간이 이어진다.
-        controller.newGame(kind: .freeCell)
-        clear(controller.game)
-        put(controller.game, .tableau, 0, [card(.ten, .clubs), card(.nine, .spades)])
-        put(controller.game, .tableau, 1, [card(.ten, .diamonds)])
-        controller.bump()
-        controller.tap(pile: PileID(.tableau, 0), index: 1)
-        controller.tap(pile: PileID(.tableau, 1), index: 0)
+        controller.newGame(kind: .klondike)
+        controller.tapStock()
+        expect(controller.hasStartedClock, "스톡 넘기기로 시계 시작")
         controller.saveNow()
         let restoredMoved = GameController()
         expect(restoredMoved.hasStartedClock, "이동한 판은 복원해도 시간이 이어짐")
 
-        controller.newGame(kind: .freeCell)
+        controller.newGame(kind: .klondike)
         controller.saveNow()
         let restoredFresh = GameController()
         expect(!restoredFresh.hasStartedClock, "이동 없는 판은 복원해도 시간이 멈춰 있음")
+    }
+
+    private static func checkTimeoutUndo() {
+        let controller = GameController()
+        // 최근 두 달(플레이 가능 범위) 안에서 시간 제한 변형이 붙은 날을 찾는다.
+        var timeoutDay: String?
+        for offset in 0..<61 {
+            let candidate = DailyClock.offset(controller.today, by: -offset)
+            if DailyTwist.make(day: candidate) == .timeLimit {
+                timeoutDay = candidate
+                break
+            }
+        }
+        guard let day = timeoutDay else {
+            expect(false, "시간 제한 변형 날짜 있음")
+            return
+        }
+        controller.startDaily(kind: .klondike, day: day, practice: true)
+        expect(controller.activeDailyTwist == .timeLimit, "일일 시간 제한 변형 적용")
+        controller.tapStock()
+        expect(controller.hasStartedClock && controller.canUndo,
+               "시간 제한 판 첫 이동·실행 취소 가능")
+        controller.elapsed = DailyTwist.timeLimitSeconds
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        expect(controller.game.status == .lost, "12분 초과로 패배", "\(controller.elapsed)")
+        expect(!controller.canUndo, "시간 제한 패배는 실행 취소 불가")
+        let moves = controller.moves
+        controller.undo()
+        expect(controller.game.status == .lost && controller.moves == moves,
+               "시간 제한 패배 실행 취소 거부")
+        controller.newGame(kind: .klondike)
     }
 
     private static func checkRestart() {
@@ -2920,6 +3012,15 @@ enum SelfTest {
             guard let now = all.first(where: { $0.id == next.id }) else { return false }
             return now.seed != next.seed
         }, "다음 주 퍼즐 시드 회전")
+        expect(PuzzleCatalog.all(weekStart: weekStart).map(\.seed) == all.map(\.seed),
+               "주차를 바꿨다 돌아와도 같은 퍼즐")
+        expect(PuzzleCatalog.puzzle(id: "puzzle.klondike#0",
+                                    weekStart: weekStart)?.seed
+                   == all.first { $0.id == "puzzle.klondike#0" }?.seed,
+               "주차 전환 뒤 퍼즐 id 조회 일치")
+        expect(CollectionCatalog.all.allSatisfy {
+            CollectionCatalog.collection(id: $0.id)?.id == $0.id
+        }, "컬렉션 id 색인 조회")
 
         var state = PuzzleState(weekStart: weekStart)
         let id = "puzzle.klondike#0"
@@ -3307,9 +3408,14 @@ enum SelfTest {
         }
 
         // 2) 모서리 인덱스 무늬와 가장 가까운 핍이 한 덩어리로 붙지 않아야 한다.
-        //    예전 12pt·(12,28) 배치는 4·7·8의 첫 핍과 겹쳐 "핍 옆 둥근 혹"이 생겼다.
+        //    예전 12pt·(12,28) 배치는 4·7·8의 첫 핍과 겹쳐 "핍 옆 둥근 혹"이 생겼고,
+        //    22pt 핍·26pt 여백 시절에는 4·5·6·9의 첫 핍이 인덱스에 바짝 붙었다.
         let scale: CGFloat = 4
-        for (rank, name) in [(Rank.four, "4"), (.seven, "7"), (.eight, "8"), (.ten, "10")] {
+        let cornerPixelRanks: [(Rank, String)] = [
+            (.four, "4"), (.five, "5"), (.six, "6"), (.seven, "7"),
+            (.eight, "8"), (.nine, "9"), (.ten, "10"),
+        ]
+        for (rank, name) in cornerPixelRanks {
             let renderer = ImageRenderer(content: CardFaceProbe(rank: rank, suit: .spades, scale: scale))
             guard let image = renderer.cgImage, let px = grayPixels(image) else {
                 expect(false, "\(name)♠ 카드 렌더")
@@ -3324,6 +3430,35 @@ enum SelfTest {
             let br = darkBlobs(px, x0: unit(52), y0: unit(80), x1: unit(80), y1: unit(90))
             expect(br.count == 2, "\(name)♠ 오른쪽 아래 인덱스·핍 분리",
                    "덩어리 \(br.count)개 \(br)")
+        }
+
+        // 2b) 모든 랭크·무늬에서 코너 인덱스(랭크 라벨 실제 폭 + 작은 무늬 bbox)와
+        //     모든 핍 bbox 사이에 최소 3pt 여백이 있어야 한다.
+        //     `10`은 두 자리 숫자 폭이 넓고, 4·5·6은 첫 핍이 커서 인덱스와 겹치기 쉬웠다.
+        let cardRectForPips = CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH)
+        func rectGap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+            let dx = max(a.minX - b.maxX, b.minX - a.maxX, 0)
+            let dy = max(a.minY - b.maxY, b.minY - a.maxY, 0)
+            return (dx * dx + dy * dy).squareRoot()
+        }
+        for value in 1...10 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let layout = pipLayout(rank: rank, in: cardRectForPips)
+            let rankBox = CardCornerIndex.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndex.suitRect(in: cardRectForPips)
+            let corners = [rankBox, suitBox,
+                           CardCornerIndex.mirrored(rankBox, in: cardRectForPips),
+                           CardCornerIndex.mirrored(suitBox, in: cardRectForPips)]
+            let half = layout.size / 2
+            var minGap = CGFloat.greatestFiniteMagnitude
+            for center in layout.centers {
+                let pip = CGRect(x: center.x - half, y: center.y - half,
+                                 width: layout.size, height: layout.size)
+                for corner in corners { minGap = min(minGap, rectGap(pip, corner)) }
+            }
+            expect(minGap >= CardCornerIndex.minClearance - 0.001,
+                   "\(rank.label) 코너 인덱스·핍 여백",
+                   String(format: "최소 %.2fpt", minGap))
         }
 
         // 3) 핍끼리 겹치지 않아야 한다. 9·10은 예전 배치(30pt 간격·16pt 핍)에서

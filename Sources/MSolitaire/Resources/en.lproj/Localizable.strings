@@ -63,6 +63,8 @@
 "confirm.restart.collection" = "The same challenge restarts from the beginning. Nothing is recorded until you win or leave.";
 "confirm.reset.title" = "Reset statistics?";
 "confirm.reset.body" = "This cannot be undone.";
+"confirm.reset.progress.title" = "Reset all progress?";
+"confirm.reset.progress.body" = "Statistics, daily challenges, collections, achievements, weekly, season, album, puzzles, and climb progress will all be cleared. This cannot be undone.";
 
 "msg.hint" = "Move the highlighted card to the marked spot.";
 "msg.hint.stock" = "No card move — turn the stock.";
@@ -262,7 +264,6 @@
 "event.title.3" = "Clear Skies";
 "event.title.4" = "Last Draw";
 "event.title.5" = "Open Range";
-"event.title.6" = "High Country";
 "event.badge" = "Badge at 2 stars";
 "event.rule.standard" = "Standard rules";
 "event.rule.klondike1" = "Draw one card";

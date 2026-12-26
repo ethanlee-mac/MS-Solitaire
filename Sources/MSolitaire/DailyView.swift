@@ -278,7 +278,7 @@ struct DailyView: View {
             .background(Capsule().fill(color.opacity(0.11)))
     }
 
-    /// 게임 5개를 막대로 요약한다. 오늘 어디가 성공·부분·실패인지 한눈에 보인다.
+    /// 게임 6개를 막대로 요약한다. 오늘 어디가 성공·부분·실패인지 한눈에 보인다.
     private var gameStatusBar: some View {
         HStack(spacing: 3) {
             ForEach(GameKind.allCases, id: \.self) { kind in
@@ -916,7 +916,7 @@ struct DailyCalendarView: View {
         .help(helpText(day, summary: summary, enabled: enabled))
     }
 
-    /// 게임 5개의 결과를 점 5개로 보여 준다. 금색=승리, 빨강=실패, 회색=미도전.
+    /// 게임 6개의 결과를 점 6개로 보여 준다. 금색=승리, 빨강=실패, 회색=미도전.
     private func dayPips(day: String, enabled: Bool,
                          summary: DailyDaySummary) -> some View {
         HStack(spacing: 2) {

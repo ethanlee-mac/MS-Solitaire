@@ -1,11 +1,45 @@
 // CardArt.swift — 카드 앞면·뒷면·빈 자리를 Canvas로 직접 그린다(이미지 파일 없음).
 
 import SwiftUI
+import AppKit
 import MSolitaireKit
 
 enum CardFonts {
-    static let corner = Font.system(size: 13, weight: .bold)
+    static let corner = Font.system(size: CardCornerIndex.fontSize, weight: .bold)
     static let court = Font.system(size: 30, weight: .bold)
+}
+
+/// 카드 모서리 인덱스(랭크 숫자 + 작은 무늬)의 기준 좌표와 점유 영역.
+/// 그리기와 핍 배치·자체 검사가 모두 이 값을 쓴다.
+enum CardCornerIndex {
+    static let fontSize: CGFloat = 13
+    static let rankOrigin = CGPoint(x: 7, y: 5)
+    static let suitCenter = CGPoint(x: 9, y: 26.5)
+    static let suitSize: CGFloat = 9
+    /// 코너 인덱스와 핍 사이에 반드시 비워야 하는 최소 여백(pt).
+    static let minClearance: CGFloat = 3
+
+    /// 랭크 라벨이 실제로 차지하는 사각형. `10`처럼 두 자리 숫자의 폭까지 반영한다.
+    static func rankRect(_ rank: Rank, in rect: CGRect) -> CGRect {
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .bold)
+        let size = (rank.label as NSString).size(withAttributes: [.font: font])
+        return CGRect(x: rect.minX + rankOrigin.x, y: rect.minY + rankOrigin.y,
+                      width: size.width, height: size.height)
+    }
+
+    /// 모서리 작은 무늬가 차지하는 정사각형(모든 무늬 글리프의 단위 bbox는 ±0.5).
+    static func suitRect(in rect: CGRect) -> CGRect {
+        CGRect(x: rect.minX + suitCenter.x - suitSize / 2,
+               y: rect.minY + suitCenter.y - suitSize / 2,
+               width: suitSize, height: suitSize)
+    }
+
+    /// 반대편(오른쪽 아래) 모서리로 180° 뒤집은 사각형.
+    static func mirrored(_ box: CGRect, in rect: CGRect) -> CGRect {
+        CGRect(x: rect.minX + rect.maxX - box.maxX,
+               y: rect.minY + rect.maxY - box.maxY,
+               width: box.width, height: box.height)
+    }
 }
 
 // MARK: - 곡선을 미리 잘게 펴기
@@ -209,8 +243,9 @@ func cardRect(_ rect: CGRect) -> Path {
 }
 
 func drawSlot(_ ctx: inout GraphicsContext, rect: CGRect, theme: TableTheme, symbol: String? = nil) {
-    ctx.fill(cardRect(rect), with: .color(theme.slotFill))
-    ctx.stroke(cardRect(rect), with: .color(theme.slotLine), lineWidth: 2)
+    let path = cardRect(rect)
+    ctx.fill(path, with: .color(theme.slotFill))
+    ctx.stroke(path, with: .color(theme.slotLine), lineWidth: 2)
     if let symbol {
         ctx.draw(Text(symbol).font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(theme.slotLine.opacity(0.65)),
@@ -225,43 +260,115 @@ func drawHighlight(_ ctx: inout GraphicsContext, rect: CGRect, color: Color = Pa
                with: .color(color), lineWidth: lineWidth)
 }
 
+/// 카드 앞면의 무늬·핍 경로를 카드 표준 크기(원점 0,0)로 한 번 만들어 둔다.
+/// 매 프레임 글리프마다 Path를 새로 만들지 않고 rect로 변환만 적용해 그린다.
+struct CardFaceGeometry {
+    let size: CGSize
+    let cornerSuitTop: Path
+    let cornerSuitBottom: Path
+    let body: Path
+    let centerSuit: Path?
+    let isCourt: Bool
+}
+
+enum CardFaceGeometryCache {
+    private final class Storage: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cache: [Int: CardFaceGeometry] = [:]
+
+        func geometry(rank: Rank, suit: Suit) -> CardFaceGeometry {
+            // 카드 id와 같은 방식(rank.rawValue * 4 + suit.rawValue)으로 키를 만든다.
+            let key = rank.rawValue * 4 + suit.rawValue
+            lock.lock()
+            defer { lock.unlock() }
+            if let hit = cache[key] { return hit }
+
+            let size = CGSize(width: Metrics.cardW, height: Metrics.cardH)
+            let rect = CGRect(origin: .zero, size: size)
+            let top = suitPath(suit,
+                               cx: CardCornerIndex.suitCenter.x,
+                               cy: CardCornerIndex.suitCenter.y,
+                               size: CardCornerIndex.suitSize) ?? Path()
+            let bottom = suitPath(suit,
+                                  cx: size.width - CardCornerIndex.suitCenter.x,
+                                  cy: size.height - CardCornerIndex.suitCenter.y,
+                                  size: CardCornerIndex.suitSize) ?? Path()
+            let isCourt = rank.rawValue > 10
+            let body: Path
+            let center: Path?
+            if isCourt {
+                let inner = CGRect(x: 14, y: 16,
+                                   width: size.width - 28, height: size.height - 32)
+                body = Path(roundedRect: inner, cornerRadius: 5)
+                center = suitPath(suit, cx: rect.midX, cy: rect.midY + 26, size: 20)
+            } else {
+                let layout = pipLayout(rank: rank, in: rect)
+                var pips = Path()
+                for point in layout.centers {
+                    if let pip = suitPath(suit, cx: point.x, cy: point.y, size: layout.size) {
+                        pips.addPath(pip)
+                    }
+                }
+                body = pips
+                center = nil
+            }
+            let geometry = CardFaceGeometry(size: size, cornerSuitTop: top,
+                                            cornerSuitBottom: bottom, body: body,
+                                            centerSuit: center, isCourt: isCourt)
+            cache[key] = geometry
+            return geometry
+        }
+    }
+
+    private static let storage = Storage()
+
+    static func geometry(rank: Rank, suit: Suit) -> CardFaceGeometry {
+        storage.geometry(rank: rank, suit: suit)
+    }
+}
+
 func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
                   treasure: Bool = false) {
     let color = card.isRed ? Palette.red : Palette.black
     let x = rect.minX, y = rect.minY
-    ctx.fill(cardRect(rect), with: .color(Palette.cardFace))
-    ctx.stroke(cardRect(rect), with: .color(Palette.cardLine), lineWidth: 1)
+    let frame = cardRect(rect)
+    ctx.fill(frame, with: .color(Palette.cardFace))
+    ctx.stroke(frame, with: .color(Palette.cardLine), lineWidth: 1)
 
-    // 모서리 인덱스 무늬는 첫 핍과 **떨어뜨린다**. 예전에는 12pt·(12,28)이라
-    // 4·5·6·7·8의 첫 핍(왼쪽 위)과 0.7~1.6px 겹쳐, 두 도형이 한 덩어리로 붙어
-    // "핍 옆에 둥근 혹"처럼 보였다. 9pt·(9, 26.5)로 줄이고 바깥으로 옮겨
-    // 가장 가까운 4의 핍(왼쪽 끝 15)과도 1.8px 띄운다.
-    ctx.draw(Text(card.rank.label).font(CardFonts.corner).foregroundStyle(color),
-             at: CGPoint(x: x + 7, y: y + 5), anchor: .topLeading)
-    drawSuit(&ctx, suit: card.suit, cx: x + 9, cy: y + 26.5, size: 9, color: color)
-    ctx.draw(Text(card.rank.label).font(CardFonts.corner).foregroundStyle(color),
-             at: CGPoint(x: x + rect.width - 7, y: y + rect.height - 5), anchor: .bottomTrailing)
-    drawSuit(&ctx, suit: card.suit, cx: x + rect.width - 9, cy: y + rect.height - 26.5,
-             size: 9, color: color)
+    let geometry = CardFaceGeometryCache.geometry(rank: card.rank, suit: card.suit)
+    let transform: CGAffineTransform
+    if rect.width == geometry.size.width && rect.height == geometry.size.height {
+        transform = CGAffineTransform(translationX: x, y: y)
+    } else {
+        transform = CGAffineTransform(translationX: x, y: y)
+            .scaledBy(x: rect.width / geometry.size.width,
+                      y: rect.height / geometry.size.height)
+    }
 
-    if card.rank.rawValue <= 10 {
-        let layout = pipLayout(rank: card.rank, in: rect)
+    // 모서리 인덱스는 `CardCornerIndex` 기준 좌표를 쓰고, `pipLayout`이 모든 랭크에서
+    // 이 영역(랭크 실제 폭 + 작은 무늬 bbox)과 최소 3pt 여백을 확보한다.
+    // 특히 `10`은 두 자리 숫자라 오른쪽으로 넓게 퍼지므로 9·10의 첫 핍을 아래로 내렸다.
+    ctx.draw(Text(card.rank.label).font(CardFonts.corner).foregroundStyle(color),
+             at: CGPoint(x: x + CardCornerIndex.rankOrigin.x,
+                         y: y + CardCornerIndex.rankOrigin.y), anchor: .topLeading)
+    ctx.fill(geometry.cornerSuitTop.applying(transform), with: .color(color))
+    ctx.draw(Text(card.rank.label).font(CardFonts.corner).foregroundStyle(color),
+             at: CGPoint(x: x + rect.width - CardCornerIndex.rankOrigin.x,
+                         y: y + rect.height - CardCornerIndex.rankOrigin.y), anchor: .bottomTrailing)
+    ctx.fill(geometry.cornerSuitBottom.applying(transform), with: .color(color))
+
+    if geometry.isCourt {
+        ctx.stroke(geometry.body.applying(transform), with: .color(color), lineWidth: 1)
+        ctx.draw(Text(card.rank.label).font(CardFonts.court).foregroundStyle(color),
+                 at: CGPoint(x: rect.midX, y: rect.midY - 14), anchor: .center)
+        if let center = geometry.centerSuit {
+            ctx.fill(center.applying(transform), with: .color(color))
+        }
+    } else {
         // 핍은 카드마다 **한 Path로 합쳐 한 번만** 채운다. 핍별 fill은 실제 창에서
         // 채움 경계가 서로 다른 타일에 걸리며 이음매·잔여 잉크를 만들었다.
         // 모든 글리프가 같은 방향으로 감기므로 0이 아닌 채움에서 합집합이 된다.
-        var pips = Path()
-        for center in layout.centers {
-            if let pip = suitPath(card.suit, cx: center.x, cy: center.y, size: layout.size) {
-                pips.addPath(pip)
-            }
-        }
-        ctx.fill(pips, with: .color(color))
-    } else {
-        let inner = CGRect(x: x + 14, y: y + 16, width: rect.width - 28, height: rect.height - 32)
-        ctx.stroke(Path(roundedRect: inner, cornerRadius: 5), with: .color(color), lineWidth: 1)
-        ctx.draw(Text(card.rank.label).font(CardFonts.court).foregroundStyle(color),
-                 at: CGPoint(x: rect.midX, y: rect.midY - 14), anchor: .center)
-        drawSuit(&ctx, suit: card.suit, cx: rect.midX, cy: rect.midY + 26, size: 20, color: color)
+        ctx.fill(geometry.body.applying(transform), with: .color(color))
     }
 
     if treasure { drawTreasureMark(&ctx, rect: rect) }
@@ -292,15 +399,30 @@ func drawTreasureMark(_ ctx: inout GraphicsContext, rect: CGRect) {
 
 /// 카드 가운데 핍의 중심과 크기. 그리기와 자체 검사가 같은 값을 쓴다.
 ///
-/// 9·10은 가운데 열 핍이 양쪽 열과 붙지 않도록 좌우를 조금 더 벌린다.
-/// (예전 30pt 간격 + 16pt 핍은 가운데 열과 6px 겹쳐 한 덩어리로 보였다.)
+/// 모든 랭크에서 첫 핍이 코너 인덱스(랭크 라벨 실제 폭 + 작은 무늬 9pt)와
+/// 최소 3pt(`CardCornerIndex.minClearance`) 떨어지도록 여백을 정한다.
+/// - 4~6: 핍 20pt·여백 29 → 첫 핍 왼쪽 끝 19pt(한 자리 숫자 오른쪽 끝 ~15.8pt와 3pt 이상).
+/// - 7·8: 핍 15pt·가로 24·세로 32 → 첫 핍이 (16.5, 24.5)에서 시작(무늬와 3pt, 숫자와 3.5pt).
+///   중심 간격 16pt > 핍 15pt로 이웃 핍도 겹치지 않는다.
+/// - 9·10: 핍 14pt·가로 24·세로 32 → `10` 오른쪽 끝(~22.4pt)보다 첫 핍 위쪽(25pt)이 4pt 아래다.
+///   예전 세로 여백 26은 첫 핍 위쪽이 19pt라 `10` 숫자와 1~2pt까지 붙었다.
+///   좌우 간격 16pt > 핍 14pt로 가운데 열과도 2pt 떨어진다.
 func pipLayout(rank: Rank, in rect: CGRect) -> (centers: [CGPoint], size: CGFloat) {
     guard rank.rawValue <= 10, let table = pips[rank.rawValue] else { return ([], 0) }
     let size = pipSize[rank.rawValue] ?? 20
-    // 7·8은 가운데 핍이 양쪽 열과 가까워 26pt 여백 + 20pt 핍이면 네 핍이 한 덩어리로 붙는다.
-    // 열을 3pt 바깥으로 옮기고 핍을 16pt로 줄여 중심 간격 17pt를 확보한다(겹침 0).
-    let inset: CGFloat = rank.rawValue >= 9 ? 24 : (rank.rawValue >= 7 ? 23 : 26)
-    let insetY: CGFloat = 26
+    let inset: CGFloat
+    let insetY: CGFloat
+    switch rank.rawValue {
+    case 7...10:
+        inset = 24
+        insetY = 32
+    case 4...6:
+        inset = 29
+        insetY = 29
+    default:
+        inset = 26
+        insetY = 26
+    }
     let ax0 = rect.minX + inset, ay0 = rect.minY + insetY
     let ax1 = rect.maxX - inset, ay1 = rect.maxY - insetY
     return (table.map {

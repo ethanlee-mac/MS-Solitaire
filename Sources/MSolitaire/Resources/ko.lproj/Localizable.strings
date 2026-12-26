@@ -63,6 +63,8 @@
 "confirm.restart.collection" = "같은 도전이 처음부터 다시 시작됩니다. 이기거나 나가기 전에는 기록되지 않습니다.";
 "confirm.reset.title" = "통계를 초기화할까요?";
 "confirm.reset.body" = "되돌릴 수 없습니다.";
+"confirm.reset.progress.title" = "전체 진행을 초기화할까요?";
+"confirm.reset.progress.body" = "전적, 일일 도전, 컬렉션, 업적, 주간·시즌·앨범·퍼즐·등반 진행이 모두 지워집니다. 되돌릴 수 없습니다.";
 
 "msg.hint" = "강조된 카드를 표시된 자리로 옮기세요.";
 "msg.hint.stock" = "옮길 카드가 없습니다. 스톡을 넘기세요.";
@@ -262,7 +264,6 @@
 "event.title.3" = "맑은 하늘";
 "event.title.4" = "마지막 한 장";
 "event.title.5" = "넓은 들판";
-"event.title.6" = "높은 산자락";
 "event.badge" = "별 2개 이상 배지";
 "event.rule.standard" = "기본 규칙";
 "event.rule.klondike1" = "1장 넘기기";

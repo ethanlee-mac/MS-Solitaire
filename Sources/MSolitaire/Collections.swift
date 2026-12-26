@@ -169,8 +169,11 @@ enum CollectionCatalog {
         return map
     }()
 
+    private static let collectionsByID: [String: CollectionDef] = Dictionary(
+        uniqueKeysWithValues: all.map { ($0.id, $0) })
+
     static func collection(id: String) -> CollectionDef? {
-        all.first { $0.id == id }
+        collectionsByID[id]
     }
 
     static func challenge(id: String) -> (collection: CollectionDef,

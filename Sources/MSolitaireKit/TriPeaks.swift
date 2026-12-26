@@ -147,6 +147,7 @@ public final class TriPeaks: BaseGame {
     }
 
     func updateStatus() {
+        guard status == .playing else { return }
         if slotIDs.allSatisfy({ isEmpty($0) }) {
             score += 50
             status = .won
@@ -210,8 +211,9 @@ public final class TriPeaks: BaseGame {
 
     private func revealCount(_ index: Int) -> Int {
         // 이 카드가 사라졌을 때 새로 드러나는 카드 수(부모 방향).
+        // 꼭대기 행(0)은 위에 부모가 없으므로 드러나는 카드도 없다.
         let row = Self.row(of: index)
-        guard row > 0 else { return 2 }
+        guard row > 0 else { return 0 }
         let cx = Self.x(of: index)
         let prevStart = Self.rowStarts[row - 1]
         let prevCount = Self.rowCounts[row - 1]
