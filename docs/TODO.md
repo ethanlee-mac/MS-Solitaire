@@ -4,8 +4,8 @@
 ## ⓪ 다음 세션 시작점
 - **상태**: **R-20261226-02 전면 리팩터링** — 브랜치 `refactor/mass-20261226`, 계획 `docs/plans/PLAN_refactor_20261226.md` (2026-12-26)
 - **기준**: `/Users/lee/Documents/Apps/MS-Solitaire` · 설정 `~/Library/Application Support/MS-Solitaire/`
-- **검증 명령**: `./build.sh test` (규칙 53) · `./build.sh selftest` (자체 검사 1063) · `./build.sh bench` · `./build.sh shots`
-- **바로 할 일**: ① 문서 동기화 완료 → ② 잔여 버그 ③ 성능 ④ 안정성 순으로 수정·검증 후 PR. (설치본은 v0.9.1(40), 카드 핍 겹침 수정 반영.)
+- **검증 명령**: `./build.sh test` (규칙 55) · `./build.sh selftest` (자체 검사 1071) · `./build.sh bench` · `./build.sh shots`
+- **바로 할 일**: ① 문서 동기화·② 버그·③ 성능·④ 안정성 1차 완료 → 최종 리뷰·커밋·PR. (설치본은 v0.9.1(40), 카드 핍 겹침 수정 반영.)
 
 ## ① 진행 중 (v0.6·v0.7 — 주간·수집)
 - [x] **v0.7.22 무한 등반** — 5게임 로테이션·5승마다 랩·랩별 난이도·유물 6종·목숨 3·일일 등반·기록·등반 탭

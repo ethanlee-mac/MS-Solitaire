@@ -243,8 +243,9 @@ func cardRect(_ rect: CGRect) -> Path {
 }
 
 func drawSlot(_ ctx: inout GraphicsContext, rect: CGRect, theme: TableTheme, symbol: String? = nil) {
-    ctx.fill(cardRect(rect), with: .color(theme.slotFill))
-    ctx.stroke(cardRect(rect), with: .color(theme.slotLine), lineWidth: 2)
+    let path = cardRect(rect)
+    ctx.fill(path, with: .color(theme.slotFill))
+    ctx.stroke(path, with: .color(theme.slotLine), lineWidth: 2)
     if let symbol {
         ctx.draw(Text(symbol).font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(theme.slotLine.opacity(0.65)),
@@ -259,12 +260,90 @@ func drawHighlight(_ ctx: inout GraphicsContext, rect: CGRect, color: Color = Pa
                with: .color(color), lineWidth: lineWidth)
 }
 
+/// 카드 앞면의 무늬·핍 경로를 카드 표준 크기(원점 0,0)로 한 번 만들어 둔다.
+/// 매 프레임 글리프마다 Path를 새로 만들지 않고 rect로 변환만 적용해 그린다.
+struct CardFaceGeometry {
+    let size: CGSize
+    let cornerSuitTop: Path
+    let cornerSuitBottom: Path
+    let body: Path
+    let centerSuit: Path?
+    let isCourt: Bool
+}
+
+enum CardFaceGeometryCache {
+    private final class Storage: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cache: [Int: CardFaceGeometry] = [:]
+
+        func geometry(rank: Rank, suit: Suit) -> CardFaceGeometry {
+            // 카드 id와 같은 방식(rank.rawValue * 4 + suit.rawValue)으로 키를 만든다.
+            let key = rank.rawValue * 4 + suit.rawValue
+            lock.lock()
+            defer { lock.unlock() }
+            if let hit = cache[key] { return hit }
+
+            let size = CGSize(width: Metrics.cardW, height: Metrics.cardH)
+            let rect = CGRect(origin: .zero, size: size)
+            let top = suitPath(suit,
+                               cx: CardCornerIndex.suitCenter.x,
+                               cy: CardCornerIndex.suitCenter.y,
+                               size: CardCornerIndex.suitSize) ?? Path()
+            let bottom = suitPath(suit,
+                                  cx: size.width - CardCornerIndex.suitCenter.x,
+                                  cy: size.height - CardCornerIndex.suitCenter.y,
+                                  size: CardCornerIndex.suitSize) ?? Path()
+            let isCourt = rank.rawValue > 10
+            let body: Path
+            let center: Path?
+            if isCourt {
+                let inner = CGRect(x: 14, y: 16,
+                                   width: size.width - 28, height: size.height - 32)
+                body = Path(roundedRect: inner, cornerRadius: 5)
+                center = suitPath(suit, cx: rect.midX, cy: rect.midY + 26, size: 20)
+            } else {
+                let layout = pipLayout(rank: rank, in: rect)
+                var pips = Path()
+                for point in layout.centers {
+                    if let pip = suitPath(suit, cx: point.x, cy: point.y, size: layout.size) {
+                        pips.addPath(pip)
+                    }
+                }
+                body = pips
+                center = nil
+            }
+            let geometry = CardFaceGeometry(size: size, cornerSuitTop: top,
+                                            cornerSuitBottom: bottom, body: body,
+                                            centerSuit: center, isCourt: isCourt)
+            cache[key] = geometry
+            return geometry
+        }
+    }
+
+    private static let storage = Storage()
+
+    static func geometry(rank: Rank, suit: Suit) -> CardFaceGeometry {
+        storage.geometry(rank: rank, suit: suit)
+    }
+}
+
 func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
                   treasure: Bool = false) {
     let color = card.isRed ? Palette.red : Palette.black
     let x = rect.minX, y = rect.minY
-    ctx.fill(cardRect(rect), with: .color(Palette.cardFace))
-    ctx.stroke(cardRect(rect), with: .color(Palette.cardLine), lineWidth: 1)
+    let frame = cardRect(rect)
+    ctx.fill(frame, with: .color(Palette.cardFace))
+    ctx.stroke(frame, with: .color(Palette.cardLine), lineWidth: 1)
+
+    let geometry = CardFaceGeometryCache.geometry(rank: card.rank, suit: card.suit)
+    let transform: CGAffineTransform
+    if rect.width == geometry.size.width && rect.height == geometry.size.height {
+        transform = CGAffineTransform(translationX: x, y: y)
+    } else {
+        transform = CGAffineTransform(translationX: x, y: y)
+            .scaledBy(x: rect.width / geometry.size.width,
+                      y: rect.height / geometry.size.height)
+    }
 
     // 모서리 인덱스는 `CardCornerIndex` 기준 좌표를 쓰고, `pipLayout`이 모든 랭크에서
     // 이 영역(랭크 실제 폭 + 작은 무늬 bbox)과 최소 3pt 여백을 확보한다.
@@ -272,35 +351,24 @@ func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
     ctx.draw(Text(card.rank.label).font(CardFonts.corner).foregroundStyle(color),
              at: CGPoint(x: x + CardCornerIndex.rankOrigin.x,
                          y: y + CardCornerIndex.rankOrigin.y), anchor: .topLeading)
-    drawSuit(&ctx, suit: card.suit,
-             cx: x + CardCornerIndex.suitCenter.x, cy: y + CardCornerIndex.suitCenter.y,
-             size: CardCornerIndex.suitSize, color: color)
+    ctx.fill(geometry.cornerSuitTop.applying(transform), with: .color(color))
     ctx.draw(Text(card.rank.label).font(CardFonts.corner).foregroundStyle(color),
              at: CGPoint(x: x + rect.width - CardCornerIndex.rankOrigin.x,
                          y: y + rect.height - CardCornerIndex.rankOrigin.y), anchor: .bottomTrailing)
-    drawSuit(&ctx, suit: card.suit,
-             cx: x + rect.width - CardCornerIndex.suitCenter.x,
-             cy: y + rect.height - CardCornerIndex.suitCenter.y,
-             size: CardCornerIndex.suitSize, color: color)
+    ctx.fill(geometry.cornerSuitBottom.applying(transform), with: .color(color))
 
-    if card.rank.rawValue <= 10 {
-        let layout = pipLayout(rank: card.rank, in: rect)
+    if geometry.isCourt {
+        ctx.stroke(geometry.body.applying(transform), with: .color(color), lineWidth: 1)
+        ctx.draw(Text(card.rank.label).font(CardFonts.court).foregroundStyle(color),
+                 at: CGPoint(x: rect.midX, y: rect.midY - 14), anchor: .center)
+        if let center = geometry.centerSuit {
+            ctx.fill(center.applying(transform), with: .color(color))
+        }
+    } else {
         // 핍은 카드마다 **한 Path로 합쳐 한 번만** 채운다. 핍별 fill은 실제 창에서
         // 채움 경계가 서로 다른 타일에 걸리며 이음매·잔여 잉크를 만들었다.
         // 모든 글리프가 같은 방향으로 감기므로 0이 아닌 채움에서 합집합이 된다.
-        var pips = Path()
-        for center in layout.centers {
-            if let pip = suitPath(card.suit, cx: center.x, cy: center.y, size: layout.size) {
-                pips.addPath(pip)
-            }
-        }
-        ctx.fill(pips, with: .color(color))
-    } else {
-        let inner = CGRect(x: x + 14, y: y + 16, width: rect.width - 28, height: rect.height - 32)
-        ctx.stroke(Path(roundedRect: inner, cornerRadius: 5), with: .color(color), lineWidth: 1)
-        ctx.draw(Text(card.rank.label).font(CardFonts.court).foregroundStyle(color),
-                 at: CGPoint(x: rect.midX, y: rect.midY - 14), anchor: .center)
-        drawSuit(&ctx, suit: card.suit, cx: rect.midX, cy: rect.midY + 26, size: 20, color: color)
+        ctx.fill(geometry.body.applying(transform), with: .color(color))
     }
 
     if treasure { drawTreasureMark(&ctx, rect: rect) }

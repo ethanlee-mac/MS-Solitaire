@@ -113,4 +113,39 @@ final class RefactorRegressionTests: XCTestCase {
         truncatedStock.piles[stockIndex].cards = Array(truncatedStock.piles[stockIndex].cards.prefix(5))
         XCTAssertFalse(GameSnapshotValidator.isValid(truncatedStock))
     }
+
+    // MARK: 점수 정본
+
+    func testKlondikeRecyclePenaltyOnlyInThreeCardMode() {
+        let one = Klondike(seed: 7, options: GameOptions(klondikeDraw: 1, spiderSuits: 1))
+        for id in one.piles.map(\.id) { one.setCards(id, []) }
+        let waste = PileID(.waste, 0)
+        one.setCards(waste, [Card(id: 1, suit: .hearts, rank: .two, isFaceUp: true)])
+        one.drawFromStock()
+        XCTAssertEqual(one.passes, 1)
+        XCTAssertEqual(one.score, 0)
+
+        let three = Klondike(seed: 7, options: GameOptions(klondikeDraw: 3, spiderSuits: 1))
+        for id in three.piles.map(\.id) { three.setCards(id, []) }
+        three.setCards(waste, [Card(id: 1, suit: .hearts, rank: .two, isFaceUp: true)])
+        three.drawFromStock()
+        XCTAssertEqual(three.passes, 1)
+        XCTAssertEqual(three.score, -20)
+    }
+
+    func testPyramidRowBonusUsesBottomToTopScale() {
+        let bottom = Pyramid(seed: 5, options: .standard)
+        for id in bottom.piles.map(\.id) { bottom.setCards(id, []) }
+        let lastSlot = PileID(.pyramid, 27)
+        bottom.setCards(lastSlot, [Card(id: 1, suit: .spades, rank: .king, isFaceUp: true)])
+        XCTAssertTrue(bottom.removePair(lastSlot, nil))
+        XCTAssertEqual(bottom.score, 5 + 25)
+
+        let top = Pyramid(seed: 5, options: .standard)
+        for id in top.piles.map(\.id) { top.setCards(id, []) }
+        let firstSlot = PileID(.pyramid, 0)
+        top.setCards(firstSlot, [Card(id: 2, suit: .spades, rank: .king, isFaceUp: true)])
+        XCTAssertTrue(top.removePair(firstSlot, nil))
+        XCTAssertEqual(top.score, 5 + 500)
+    }
 }

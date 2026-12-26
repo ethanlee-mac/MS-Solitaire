@@ -430,7 +430,9 @@ enum SelfTest {
             try? FileManager.default.removeItem(atPath: temp)
         }
 
+        let coldStart = CACurrentMediaTime()
         let controller = GameController()
+        let coldStartMs = (CACurrentMediaTime() - coldStart) * 1_000
         controller.newGame(kind: .spider)
         let count = controller.game.piles.reduce(0) { $0 + $1.cards.count }
 
@@ -499,9 +501,25 @@ enum SelfTest {
         }
         let retryMs = (CACurrentMediaTime() - start) * 1_000 / Double(retryLoops)
 
-        print(String(format: "BENCH spider %d장 · layout %.2f ms · board %.2f ms · root %.2f ms · encode %.2f ms · retry %.2f ms",
-                     count, layoutMs, boardMs, rootMs, encodeMs, retryMs))
+        let memoryMB = footprintMB()
+        print(String(format: "BENCH spider %d장 · layout %.2f ms · board %.2f ms · root %.2f ms · encode %.2f ms · retry %.2f ms · memory %.1f MB · cold %.2f ms",
+                     count, layoutMs, boardMs, rootMs, encodeMs, retryMs,
+                     memoryMB, coldStartMs))
         return 0
+    }
+
+    /// 이 프로세스의 실제 메모리 사용량(phys_footprint, MB). 성능 예산 300MB 판정에 쓴다.
+    private static func footprintMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return Double(info.phys_footprint) / 1_048_576
     }
 
     private static func write<V: View>(view: V, to url: URL) {
@@ -575,6 +593,7 @@ enum SelfTest {
         checkAutoPlay()
         checkRestart()
         checkClock()
+        checkTimeoutUndo()
         checkCardArt()
         checkCardBackBitmap()
         checkRender()
@@ -2322,6 +2341,37 @@ enum SelfTest {
         expect(!restoredFresh.hasStartedClock, "이동 없는 판은 복원해도 시간이 멈춰 있음")
     }
 
+    private static func checkTimeoutUndo() {
+        let controller = GameController()
+        // 최근 두 달(플레이 가능 범위) 안에서 시간 제한 변형이 붙은 날을 찾는다.
+        var timeoutDay: String?
+        for offset in 0..<61 {
+            let candidate = DailyClock.offset(controller.today, by: -offset)
+            if DailyTwist.make(day: candidate) == .timeLimit {
+                timeoutDay = candidate
+                break
+            }
+        }
+        guard let day = timeoutDay else {
+            expect(false, "시간 제한 변형 날짜 있음")
+            return
+        }
+        controller.startDaily(kind: .klondike, day: day, practice: true)
+        expect(controller.activeDailyTwist == .timeLimit, "일일 시간 제한 변형 적용")
+        controller.tapStock()
+        expect(controller.hasStartedClock && controller.canUndo,
+               "시간 제한 판 첫 이동·실행 취소 가능")
+        controller.elapsed = DailyTwist.timeLimitSeconds
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        expect(controller.game.status == .lost, "12분 초과로 패배", "\(controller.elapsed)")
+        expect(!controller.canUndo, "시간 제한 패배는 실행 취소 불가")
+        let moves = controller.moves
+        controller.undo()
+        expect(controller.game.status == .lost && controller.moves == moves,
+               "시간 제한 패배 실행 취소 거부")
+        controller.newGame(kind: .klondike)
+    }
+
     private static func checkRestart() {
         let controller = GameController()
         controller.newGame(kind: .klondike)
@@ -2962,6 +3012,15 @@ enum SelfTest {
             guard let now = all.first(where: { $0.id == next.id }) else { return false }
             return now.seed != next.seed
         }, "다음 주 퍼즐 시드 회전")
+        expect(PuzzleCatalog.all(weekStart: weekStart).map(\.seed) == all.map(\.seed),
+               "주차를 바꿨다 돌아와도 같은 퍼즐")
+        expect(PuzzleCatalog.puzzle(id: "puzzle.klondike#0",
+                                    weekStart: weekStart)?.seed
+                   == all.first { $0.id == "puzzle.klondike#0" }?.seed,
+               "주차 전환 뒤 퍼즐 id 조회 일치")
+        expect(CollectionCatalog.all.allSatisfy {
+            CollectionCatalog.collection(id: $0.id)?.id == $0.id
+        }, "컬렉션 id 색인 조회")
 
         var state = PuzzleState(weekStart: weekStart)
         let id = "puzzle.klondike#0"

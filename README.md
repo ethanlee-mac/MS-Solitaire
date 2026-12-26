@@ -96,7 +96,7 @@ rearranges tableau cards to finish). Both auto options are on by default and can
 ```sh
 ./build.sh test        # rules tests (headless)
 ./build.sh selftest    # UI/state self-test (headless)
-./build.sh bench       # layout/render/encode timings (headless)
+./build.sh bench       # layout/render/encode, memory, cold-start timings (headless)
 ./build.sh build       # debug build
 ./build.sh package     # release bundle → ~/Applications/MS-Solitaire.app
 ./build.sh run         # launch the installed app

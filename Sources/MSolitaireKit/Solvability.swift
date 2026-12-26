@@ -110,7 +110,7 @@ public enum Solvability {
                            elapsed: Date().timeIntervalSince(begin))
     }
 
-    /// `solve`와 같지만 승리까지의 이동을 함께 돌려준다. 5게임 모두 지원한다.
+    /// `solve`와 같지만 승리까지의 이동을 함께 돌려준다. 6게임 모두 지원한다.
     /// `depthPenalty`는 클론다이크에서 탐색 우선순위의 수 길이 감점으로만 쓰인다.
     /// 0이면 기존 점수만 쓰고, 크게 잡으면 짧은 경로를 먼저 찾는다.
     public static func solveWithSteps(kind: GameKind, seed: UInt64,

@@ -90,7 +90,7 @@ Swift 6 + SwiftUI `Canvas` + SwiftPM으로 만들었고 외부 런타임 의존�
 ```sh
 ./build.sh test        # 규칙 테스트 (창 없이)
 ./build.sh selftest    # 화면·상태 자체 검사 (창 없이)
-./build.sh bench       # 레이아웃·렌더·인코딩 시간 측정 (창 없이)
+./build.sh bench       # 레이아웃·렌더·인코딩·메모리·Cold Start 측정 (창 없이)
 ./build.sh build       # 디버그 빌드
 ./build.sh package     # 릴리스 번들 → ~/Applications/MS-Solitaire.app
 ./build.sh run         # 설치본 실행

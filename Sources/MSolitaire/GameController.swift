@@ -417,6 +417,7 @@ final class GameController: ObservableObject {
         let currentWeek = WeekClock.start(day: DailyClock.todayKey())
         var loadedPuzzles = Self.load(PuzzleState.self, from: Self.puzzlesURL)
             ?? PuzzleState()
+        let loadedPuzzleOnDisk = loadedPuzzles
         loadedPuzzles.sync(weekStart: currentWeek)
         let loadedClimb = Self.load(ClimbState.self, from: Self.climbURL)
             ?? ClimbState.empty
@@ -479,9 +480,10 @@ final class GameController: ObservableObject {
                                          options: options)
         }
 
+        var statsPersisted = true
         if !loadedStats.games.isEmpty {
             // 통계 파일이 손상되지 않았는지 확인하는 김에 다시 저장한다.
-            Self.write(loadedStats, to: Self.statsURL)
+            statsPersisted = Self.write(loadedStats, to: Self.statsURL)
         }
 
         self.settings = loadedSettings
@@ -494,6 +496,16 @@ final class GameController: ObservableObject {
         self.albumState = loadedAlbum
         self.puzzleState = loadedPuzzles
         self.climbState = loadedClimb
+        savedSettingsSnapshot = loadedSettings
+        savedStatsSnapshot = statsPersisted ? loadedStats : nil
+        savedDailySnapshot = loadedDaily
+        savedCollectionSnapshot = loadedCollections
+        savedAchievementSnapshot = loadedAchievements
+        savedWeeklySnapshot = loadedWeekly
+        savedSeasonSnapshot = loadedSeason
+        savedAlbumSnapshot = loadedAlbum
+        savedPuzzleSnapshot = loadedPuzzleOnDisk
+        savedClimbSnapshot = loadedClimb
         self.kind = startKind
         self.game = startGame
         self.elapsed = startElapsed
@@ -564,6 +576,15 @@ final class GameController: ObservableObject {
         }
     }
 
+    /// 스냅숏과 달라진 값만 쓰고, 성공했을 때만 새 스냅숏을 돌려준다.
+    /// 실패하면 이전 스냅숏을 유지해 다음 저장에서 다시 시도한다.
+    private static func persist<T: Encodable & Equatable>(
+        _ value: T, saved: T?, to url: URL
+    ) -> T? {
+        guard saved != value else { return saved }
+        return write(value, to: url) ? value : saved
+    }
+
     private static func log(_ text: String) {
         let line = "[\(ISO8601DateFormatter().string(from: Date()))] \(text)\n"
         guard let data = line.data(using: .utf8) else { return }
@@ -614,49 +635,31 @@ final class GameController: ObservableObject {
         } else {
             try? FileManager.default.removeItem(at: Self.saveURL)
         }
-        if savedSettingsSnapshot != settings,
-           Self.write(settings, to: Self.settingsURL) {
-            savedSettingsSnapshot = settings
-        }
-        if savedStatsSnapshot != stats,
-           Self.write(stats, to: Self.statsURL) {
-            savedStatsSnapshot = stats
-        }
+        savedSettingsSnapshot = Self.persist(settings, saved: savedSettingsSnapshot,
+                                             to: Self.settingsURL)
+        savedStatsSnapshot = Self.persist(stats, saved: savedStatsSnapshot,
+                                          to: Self.statsURL)
     }
 
     private func saveChallenges() {
-        if savedDailySnapshot != dailyState,
-           Self.write(dailyState, to: Self.dailyURL) {
-            savedDailySnapshot = dailyState
-        }
-        if savedCollectionSnapshot != collectionState,
-           Self.write(collectionState, to: Self.collectionsURL) {
-            savedCollectionSnapshot = collectionState
-        }
-        if savedAchievementSnapshot != achievementState,
-           Self.write(achievementState, to: Self.achievementsURL) {
-            savedAchievementSnapshot = achievementState
-        }
-        if savedWeeklySnapshot != weeklyState,
-           Self.write(weeklyState, to: Self.weeklyURL) {
-            savedWeeklySnapshot = weeklyState
-        }
-        if savedSeasonSnapshot != seasonState,
-           Self.write(seasonState, to: Self.seasonURL) {
-            savedSeasonSnapshot = seasonState
-        }
-        if savedAlbumSnapshot != albumState,
-           Self.write(albumState, to: Self.albumURL) {
-            savedAlbumSnapshot = albumState
-        }
-        if savedPuzzleSnapshot != puzzleState,
-           Self.write(puzzleState, to: Self.puzzlesURL) {
-            savedPuzzleSnapshot = puzzleState
-        }
-        if savedClimbSnapshot != climbState,
-           Self.write(climbState, to: Self.climbURL) {
-            savedClimbSnapshot = climbState
-        }
+        savedDailySnapshot = Self.persist(dailyState, saved: savedDailySnapshot,
+                                          to: Self.dailyURL)
+        savedCollectionSnapshot = Self.persist(collectionState,
+                                               saved: savedCollectionSnapshot,
+                                               to: Self.collectionsURL)
+        savedAchievementSnapshot = Self.persist(achievementState,
+                                                saved: savedAchievementSnapshot,
+                                                to: Self.achievementsURL)
+        savedWeeklySnapshot = Self.persist(weeklyState, saved: savedWeeklySnapshot,
+                                           to: Self.weeklyURL)
+        savedSeasonSnapshot = Self.persist(seasonState, saved: savedSeasonSnapshot,
+                                           to: Self.seasonURL)
+        savedAlbumSnapshot = Self.persist(albumState, saved: savedAlbumSnapshot,
+                                          to: Self.albumURL)
+        savedPuzzleSnapshot = Self.persist(puzzleState, saved: savedPuzzleSnapshot,
+                                           to: Self.puzzlesURL)
+        savedClimbSnapshot = Self.persist(climbState, saved: savedClimbSnapshot,
+                                          to: Self.climbURL)
     }
 
     private func settingsChanged(from old: AppSettings) {
@@ -670,9 +673,8 @@ final class GameController: ObservableObject {
            settings.klondikeDraw != old.klondikeDraw || settings.spiderSuits != old.spiderSuits {
             showMessage(L("settings.note"))
         }
-        if Self.write(settings, to: Self.settingsURL) {
-            savedSettingsSnapshot = settings
-        }
+        savedSettingsSnapshot = Self.persist(settings, saved: savedSettingsSnapshot,
+                                             to: Self.settingsURL)
         bump()
     }
 
@@ -868,8 +870,8 @@ final class GameController: ObservableObject {
         self.puzzleState = puzzles
         self.puzzleState.sync(weekStart: currentWeekStart)
         self.climbState = climb
-        Self.write(stats, to: Self.statsURL)
-        savedStatsSnapshot = stats
+        savedStatsSnapshot = Self.persist(stats, saved: savedStatsSnapshot,
+                                          to: Self.statsURL)
         saveChallenges()
         bump()
     }
@@ -1553,10 +1555,14 @@ final class GameController: ObservableObject {
         if let active = activeChallenge, active.mode != .daily { return nil }
         let huntDay = activeDailyDay ?? gameDay
         let huntKind = activeChallenge?.gameKind ?? kind
-        let key = "\(huntDay)|\(huntKind.rawValue)|\(game.options.spiderSuits)"
+        return cachedTreasureHunt(day: huntDay, kind: huntKind)
+    }
+
+    private func cachedTreasureHunt(day: String, kind huntKind: GameKind) -> TreasureHunt {
+        let key = "\(day)|\(huntKind.rawValue)|\(game.options.spiderSuits)"
             + "|\(game.options.klondikeDraw)"
-        if treasureCacheKey == key { return treasureCache }
-        let hunt = TreasureHunt.make(day: huntDay, kind: huntKind, options: game.options)
+        if treasureCacheKey == key, let treasureCache { return treasureCache }
+        let hunt = TreasureHunt.make(day: day, kind: huntKind, options: game.options)
         treasureCacheKey = key
         treasureCache = hunt
         return hunt
@@ -1572,8 +1578,14 @@ final class GameController: ObservableObject {
             DailyState.treasureKey(day: hunt.day, kind: hunt.kind)] == true
     }
 
+    /// 프레임마다 카드마다 보물 여부를 묻지 않도록, 표시할 보물 정보를 한 번만 조회한다.
+    var activeTreasureHunt: TreasureHunt? {
+        guard !treasureClaimed else { return nil }
+        return currentTreasureHunt
+    }
+
     func isTreasure(_ card: Card) -> Bool {
-        guard !treasureClaimed, let hunt = currentTreasureHunt else { return false }
+        guard let hunt = activeTreasureHunt else { return false }
         return hunt.isTreasure(card)
     }
 
@@ -2462,8 +2474,13 @@ final class GameController: ObservableObject {
                                clean: clean, noHint: !usedHintThisGame)
                 showWin = true
                 SoundPlayer.shared.play(.win)
-                Self.write(stats, to: Self.statsURL)
-                if clean { Self.write(achievementState, to: Self.achievementsURL) }
+                savedStatsSnapshot = Self.persist(stats, saved: savedStatsSnapshot,
+                                                  to: Self.statsURL)
+                if clean {
+                    savedAchievementSnapshot = Self.persist(
+                        achievementState, saved: savedAchievementSnapshot,
+                        to: Self.achievementsURL)
+                }
                 announceAchievements(since: before)
                 try? FileManager.default.removeItem(at: Self.saveURL)
             }
@@ -2494,14 +2511,15 @@ final class GameController: ObservableObject {
         } else if albumState.rewardedSuits.count > suitsBefore.count {
             showMessage(LF("msg.album.suit", L(card.suit.nameKey)))
         }
-        Self.write(albumState, to: Self.albumURL)
+        savedAlbumSnapshot = Self.persist(albumState, saved: savedAlbumSnapshot,
+                                          to: Self.albumURL)
     }
 
     private func treasureHunt(for active: ActiveChallenge?) -> TreasureHunt? {
         if let active, active.mode != .daily { return nil }
         let day = active?.id ?? gameDay
         let gameKind = active?.gameKind ?? kind
-        return TreasureHunt.make(day: day, kind: gameKind, options: game.options)
+        return cachedTreasureHunt(day: day, kind: gameKind)
     }
 
     private func recordTreasure(active: ActiveChallenge?) {
@@ -2698,7 +2716,8 @@ final class GameController: ObservableObject {
         }
         updateMissions(active: active, won: false,
                        clean: false, noHint: !usedHintThisGame)
-        Self.write(stats, to: Self.statsURL)
+        savedStatsSnapshot = Self.persist(stats, saved: savedStatsSnapshot,
+                                          to: Self.statsURL)
         announceAchievements(since: before)
         try? FileManager.default.removeItem(at: Self.saveURL)
         bump()
