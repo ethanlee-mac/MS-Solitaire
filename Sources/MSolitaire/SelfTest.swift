@@ -3307,9 +3307,14 @@ enum SelfTest {
         }
 
         // 2) 모서리 인덱스 무늬와 가장 가까운 핍이 한 덩어리로 붙지 않아야 한다.
-        //    예전 12pt·(12,28) 배치는 4·7·8의 첫 핍과 겹쳐 "핍 옆 둥근 혹"이 생겼다.
+        //    예전 12pt·(12,28) 배치는 4·7·8의 첫 핍과 겹쳐 "핍 옆 둥근 혹"이 생겼고,
+        //    22pt 핍·26pt 여백 시절에는 4·5·6·9의 첫 핍이 인덱스에 바짝 붙었다.
         let scale: CGFloat = 4
-        for (rank, name) in [(Rank.four, "4"), (.seven, "7"), (.eight, "8"), (.ten, "10")] {
+        let cornerPixelRanks: [(Rank, String)] = [
+            (.four, "4"), (.five, "5"), (.six, "6"), (.seven, "7"),
+            (.eight, "8"), (.nine, "9"), (.ten, "10"),
+        ]
+        for (rank, name) in cornerPixelRanks {
             let renderer = ImageRenderer(content: CardFaceProbe(rank: rank, suit: .spades, scale: scale))
             guard let image = renderer.cgImage, let px = grayPixels(image) else {
                 expect(false, "\(name)♠ 카드 렌더")
@@ -3324,6 +3329,35 @@ enum SelfTest {
             let br = darkBlobs(px, x0: unit(52), y0: unit(80), x1: unit(80), y1: unit(90))
             expect(br.count == 2, "\(name)♠ 오른쪽 아래 인덱스·핍 분리",
                    "덩어리 \(br.count)개 \(br)")
+        }
+
+        // 2b) 모든 랭크·무늬에서 코너 인덱스(랭크 라벨 실제 폭 + 작은 무늬 bbox)와
+        //     모든 핍 bbox 사이에 최소 3pt 여백이 있어야 한다.
+        //     `10`은 두 자리 숫자 폭이 넓고, 4·5·6은 첫 핍이 커서 인덱스와 겹치기 쉬웠다.
+        let cardRectForPips = CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH)
+        func rectGap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+            let dx = max(a.minX - b.maxX, b.minX - a.maxX, 0)
+            let dy = max(a.minY - b.maxY, b.minY - a.maxY, 0)
+            return (dx * dx + dy * dy).squareRoot()
+        }
+        for value in 1...10 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let layout = pipLayout(rank: rank, in: cardRectForPips)
+            let rankBox = CardCornerIndex.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndex.suitRect(in: cardRectForPips)
+            let corners = [rankBox, suitBox,
+                           CardCornerIndex.mirrored(rankBox, in: cardRectForPips),
+                           CardCornerIndex.mirrored(suitBox, in: cardRectForPips)]
+            let half = layout.size / 2
+            var minGap = CGFloat.greatestFiniteMagnitude
+            for center in layout.centers {
+                let pip = CGRect(x: center.x - half, y: center.y - half,
+                                 width: layout.size, height: layout.size)
+                for corner in corners { minGap = min(minGap, rectGap(pip, corner)) }
+            }
+            expect(minGap >= CardCornerIndex.minClearance - 0.001,
+                   "\(rank.label) 코너 인덱스·핍 여백",
+                   String(format: "최소 %.2fpt", minGap))
         }
 
         // 3) 핍끼리 겹치지 않아야 한다. 9·10은 예전 배치(30pt 간격·16pt 핍)에서
