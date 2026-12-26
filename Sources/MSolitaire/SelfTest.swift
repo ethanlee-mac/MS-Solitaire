@@ -1222,19 +1222,16 @@ enum SelfTest {
 
     private static func checkSaveRestore() {
         let controller = GameController()
-        controller.newGame(kind: .freeCell)
-        clear(controller.game)
-        put(controller.game, .tableau, 0, [card(.ten, .clubs), card(.nine, .spades)])
-        put(controller.game, .tableau, 1, [card(.ten, .diamonds)])
-        controller.bump()
-        controller.tap(pile: PileID(.tableau, 0), index: 1)
-        controller.tap(pile: PileID(.tableau, 1), index: 0)
+        controller.newGame(kind: .klondike)
+        controller.tapStock()
+        expect(controller.game.moves > 0, "저장 전 실제 이동")
         controller.saveNow()
 
         let restored = GameController()
-        expect(restored.kind == .freeCell, "저장된 게임 종류 복원", restored.kind.rawValue)
-        expect(restored.game.pile(PileID(.tableau, 1)).count == 2, "저장된 판 복원",
-               "\(restored.game.pile(PileID(.tableau, 1)).count)")
+        expect(restored.kind == .klondike, "저장된 게임 종류 복원", restored.kind.rawValue)
+        expect(restored.game.snapshot().piles == controller.game.snapshot().piles
+               && restored.game.moves == controller.game.moves,
+               "저장된 판 복원")
 
         // 감사로 시드가 바뀐 도전은 아직 둔 수가 없으면 새 시드로 다시 배분한다.
         let catalogID = "game.pyramid#3"
@@ -1259,6 +1256,34 @@ enum SelfTest {
             redealt.newGame(kind: .klondike)
         } else {
             expect(false, "저장 파일 읽기")
+        }
+
+        // 손상 JSON과 구조가 틀린 세이브는 백업하고 새 판으로 시작한다.
+        let dataDir = saveURL.deletingLastPathComponent()
+        let backupNames: () -> [String] = {
+            ((try? FileManager.default.contentsOfDirectory(
+                at: dataDir, includingPropertiesForKeys: nil))?
+                .map(\.lastPathComponent).filter { $0.hasPrefix("save.json.corrupt-") }) ?? []
+        }
+        try? Data("{not json".utf8).write(to: saveURL, options: [.atomic])
+        let afterCorrupt = GameController()
+        expect(afterCorrupt.kind == .klondike && afterCorrupt.game.status == .playing,
+               "손상 save.json이면 새 판으로 시작")
+        let afterCorruptBackups = backupNames().count
+        expect(afterCorruptBackups > 0, "손상 save.json 백업 보존")
+        afterCorrupt.newGame(kind: .klondike)
+        if let data = try? Data(contentsOf: saveURL),
+           var saved = try? JSONDecoder().decode(SavedGame.self, from: data),
+           let index = saved.snapshot.piles.firstIndex(where: { !$0.cards.isEmpty }) {
+            saved.snapshot.piles[index].cards.removeLast()
+            if let encoded = try? JSONEncoder().encode(saved) {
+                try? encoded.write(to: saveURL, options: [.atomic])
+            }
+            let rejected = GameController()
+            expect(backupNames().count > afterCorruptBackups, "구조가 틀린 세이브도 백업")
+            expect(rejected.game.status == .playing, "잘못된 세이브는 복원하지 않음")
+        } else {
+            expect(false, "세이브 구조 검증 준비")
         }
     }
 
@@ -1793,7 +1818,7 @@ enum SelfTest {
                "레벨 1 탁자 3종", "\(controller.availableTableKeys)")
         expect(controller.availableBackKeys == ["lattice", "rays", "dots"],
                "레벨 1 뒷면 3종", "\(controller.availableBackKeys)")
-        expect(controller.dailyStarsPossible == 25, "하루 최대 별 25")
+        expect(controller.dailyStarsPossible == 29, "하루 최대 별 29(6게임·보물 6)")
     }
 
     private static func checkDailyWin() {
@@ -2150,6 +2175,27 @@ enum SelfTest {
         expect(mover.game.pile(PileID(.tableau, 2)).isEmpty,
                "자동 이동 후 원래 열 비움")
 
+        // 플레이어의 수와 뒤따르는 자동 이동은 실행 취소 1회로 함께 되돌린다.
+        let combined = GameController()
+        combined.newGame(kind: .freeCell)
+        combined.settings.autoMoveEnabled = true
+        combined.settings.autoFinishEnabled = false
+        clear(combined.game)
+        put(combined.game, .foundation, 0, [card(.ace, .spades)])
+        put(combined.game, .foundation, 1, [card(.ace, .hearts), card(.two, .hearts)])
+        put(combined.game, .foundation, 2, [card(.ace, .diamonds), card(.two, .diamonds)])
+        put(combined.game, .tableau, 0, [card(.two, .spades)])
+        put(combined.game, .tableau, 1, [card(.three, .spades)])
+        combined.bump()
+        combined.doubleTap(pile: PileID(.tableau, 0), index: 0)
+        expect(combined.game.topCard(PileID(.foundation, 0))?.rank == .three,
+               "플레이어 수 뒤 자동 이동")
+        combined.undo()
+        expect(combined.game.pile(PileID(.tableau, 0)).count == 1
+               && combined.game.pile(PileID(.tableau, 1)).count == 1
+               && combined.game.topCard(PileID(.foundation, 0))?.rank == .ace,
+               "플레이어 수와 자동 이동은 실행 취소 1회")
+
         // 5는 반대색 파운데이션이 4에 못 미치면 올리지 않는다.
         let cautious = GameController()
         cautious.newGame(kind: .klondike)
@@ -2263,18 +2309,14 @@ enum SelfTest {
         expect(!controller.hasStartedClock, "새 게임도 첫 이동을 기다림")
 
         // 저장 복원: 이동이 있었던 판만 시간이 이어진다.
-        controller.newGame(kind: .freeCell)
-        clear(controller.game)
-        put(controller.game, .tableau, 0, [card(.ten, .clubs), card(.nine, .spades)])
-        put(controller.game, .tableau, 1, [card(.ten, .diamonds)])
-        controller.bump()
-        controller.tap(pile: PileID(.tableau, 0), index: 1)
-        controller.tap(pile: PileID(.tableau, 1), index: 0)
+        controller.newGame(kind: .klondike)
+        controller.tapStock()
+        expect(controller.hasStartedClock, "스톡 넘기기로 시계 시작")
         controller.saveNow()
         let restoredMoved = GameController()
         expect(restoredMoved.hasStartedClock, "이동한 판은 복원해도 시간이 이어짐")
 
-        controller.newGame(kind: .freeCell)
+        controller.newGame(kind: .klondike)
         controller.saveNow()
         let restoredFresh = GameController()
         expect(!restoredFresh.hasStartedClock, "이동 없는 판은 복원해도 시간이 멈춰 있음")

@@ -44,13 +44,13 @@ an **Honor rank I–X**, adding royal/ember tables, laurel/aurora card backs, an
 **Today's extras** sit on top of the daily deal:
 
 - **Treasure** — three gold-framed cards per game (seeded by date and options). Get all three
-  to a foundation or off the table for one star. Five per day at most.
+  to a foundation or off the table for one star. Six per day at most.
 - **Missions** — three action goals for today (win two games, clear without undo, score 2,000, …).
   Clear all three for one star.
 - **Twist** — one restriction on today's daily challenges: no undo, no hints, a 12-minute limit,
   or a clean sheet. Win under it for one star.
 
-A day now holds up to **25 stars**: 15 daily + 3 event + 5 treasure + 1 mission + 1 twist.
+A day now holds up to **29 stars**: 18 daily + 3 event + 6 treasure + 1 mission + 1 twist.
 Treasure, missions, and twists only count for today's date.
 
 ## Collections
@@ -61,10 +61,15 @@ Every challenge has three goals — beat the deal for its **crown**, and each go
 adds a **star**. Challenges are replayable and keep your best result. Mixed collections
 unlock as your Star Club level rises.
 
-## Adventure: weekly, season, album, puzzles
+## Adventure: climb, weekly, season, album, puzzles
 
 **Adventure** (⌘J) adds longer-term goals on top of the daily loop:
 
+- **Endless climb** — a five-game relay (Klondike → FreeCell → Spider → Pyramid → TriPeaks) with
+  three lives, two undos and one hint per stage. Five wins raises the lap and ramps difficulty
+  (Klondike draw 3 from lap 3, Spider 2 suits from lap 2 and 4 from lap 5). After each win, pick
+  one of three relics from six types to stack bonuses. A daily seeded climb and best-score
+  records are kept in `climb.json`.
 - **Weekly expedition** — a Monday–Sunday relay across the five games with two lives. Win a stage
   for a star; clear all five to open a chest worth 1–3 stars. Every stage reuses a verified
   collection deal, so no week is unwinnable.
@@ -150,11 +155,11 @@ a rotating daily event,
 **today's twist** (no undo, no hints, a 12-minute limit, or a clean sheet on daily challenges),
 **adventure** (weekly expedition with two lives and a 1–3 star chest, a six-tier monthly season track,
 a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
-the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 19 badges),
+the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
 Card art draws spades/clubs as one filled path (no light seam inside a pip) and keeps the corner index suit clear of the first pip.
-Rules tests 44/44, headless UI/state self-test 992/992, 45 reference screenshots.
+Rules tests 53/53, headless UI/state self-test 1063/1063, 53 reference screenshots.
 The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.1, build 40).
 
 ## Install
@@ -166,7 +171,7 @@ open ~/Applications/MS-Solitaire.app
 
 ## Data
 
-- Settings, stats, daily/event results, collection results, weekly/season/album/puzzle progress, badges, and the current game: `~/Library/Application Support/MS-Solitaire/`
+- Settings, stats, daily/event results, collection results, climb/weekly/season/album/puzzle progress, badges, and the current game: `~/Library/Application Support/MS-Solitaire/`
 - Log: `~/Library/Logs/MS-Solitaire.log`
 
 ## Docs

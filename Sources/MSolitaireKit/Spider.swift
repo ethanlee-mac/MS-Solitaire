@@ -37,7 +37,7 @@ public final class Spider: BaseGame {
     public var foundationIDs: [PileID] { (0..<8).map { PileID(.foundation, $0) } }
 
     public var canDealStock: Bool {
-        !isEmpty(stockID) && tableauIDs.allSatisfy { !isEmpty($0) }
+        pile(stockID).count >= 10 && tableauIDs.allSatisfy { !isEmpty($0) }
     }
 
     /// 스톡이 남았는데 탁자 카드가 10장 미만이면 빈 열을 영구히 채울 수 없어
@@ -147,7 +147,7 @@ public final class Spider: BaseGame {
             guard let top = topCard(t), top.rank.rawValue == card.rank.rawValue + 1 else { continue }
             return t
         }
-        if let empty = tableauIDs.first(where: { $0 != from && isEmpty($0) }) { return empty }
+        // 빈 열로의 단일 카드 자동 이동은 진전이 없으므로 제안하지 않는다.
         return nil
     }
 

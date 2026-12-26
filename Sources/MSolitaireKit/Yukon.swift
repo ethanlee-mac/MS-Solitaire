@@ -120,6 +120,7 @@ public final class Yukon: BaseGame {
                 for to in tableauIDs where to != from && canDrop(run, from: from, to: to) {
                     // 빈 열로 통째로 옮기는 것은 진전이 아니다.
                     if isEmpty(to), index == 0 { continue }
+                    if isImmediateReverse(from: from, to: to, cardID: cards[index].id) { continue }
                     return Hint(action: .move, from: from, to: to, cardIndex: index)
                 }
             }

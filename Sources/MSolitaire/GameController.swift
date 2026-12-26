@@ -430,8 +430,18 @@ final class GameController: ObservableObject {
         var restored = false
         var redealt = false
 
-        if let saved = Self.load(SavedGame.self, from: Self.saveURL),
-           saved.snapshot.status == .playing {
+        let loadedSave = Self.load(SavedGame.self, from: Self.saveURL)
+        if let saved = loadedSave, saved.snapshot.status == .playing,
+           !GameSnapshotValidator.isValid(saved.snapshot) {
+            Self.quarantine(Self.saveURL, reason: "invalid snapshot")
+            Self.log("discard invalid save.json")
+        }
+        let validSave = loadedSave.flatMap { saved -> SavedGame? in
+            guard saved.snapshot.status == .playing,
+                  GameSnapshotValidator.isValid(saved.snapshot) else { return nil }
+            return saved
+        }
+        if let saved = validSave {
             startKind = saved.snapshot.kind
             let options = saved.snapshot.options
             let savedChallenge = saved.challenge.flatMap { active -> ActiveChallenge? in
@@ -519,16 +529,38 @@ final class GameController: ObservableObject {
             return nil
         } catch {
             log("decode \(url.lastPathComponent) failed: \(error)")
+            quarantine(url, reason: "decode")
             return nil
         }
     }
 
-    private static func write<T: Encodable>(_ value: T, to url: URL) {
+    /// 손상된 파일은 기본값으로 덮어쓰기 전에 백업 이름으로 보존한다.
+    private static func quarantine(_ url: URL, reason: String) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let stamp = Int(Date().timeIntervalSince1970)
+        var backup = url.appendingPathExtension("corrupt-\(stamp)")
+        var suffix = 2
+        while FileManager.default.fileExists(atPath: backup.path) {
+            backup = url.appendingPathExtension("corrupt-\(stamp)-\(suffix)")
+            suffix += 1
+        }
+        do {
+            try FileManager.default.moveItem(at: url, to: backup)
+            log("quarantine \(url.lastPathComponent) -> \(backup.lastPathComponent) (\(reason))")
+        } catch {
+            log("quarantine \(url.lastPathComponent) failed: \(error)")
+        }
+    }
+
+    @discardableResult
+    private static func write<T: Encodable>(_ value: T, to url: URL) -> Bool {
         do {
             let data = try JSONEncoder().encode(value)
             try data.write(to: url, options: [.atomic])
+            return true
         } catch {
             log("write \(url.lastPathComponent) failed: \(error)")
+            return false
         }
     }
 
@@ -582,47 +614,47 @@ final class GameController: ObservableObject {
         } else {
             try? FileManager.default.removeItem(at: Self.saveURL)
         }
-        if savedSettingsSnapshot != settings {
-            Self.write(settings, to: Self.settingsURL)
+        if savedSettingsSnapshot != settings,
+           Self.write(settings, to: Self.settingsURL) {
             savedSettingsSnapshot = settings
         }
-        if savedStatsSnapshot != stats {
-            Self.write(stats, to: Self.statsURL)
+        if savedStatsSnapshot != stats,
+           Self.write(stats, to: Self.statsURL) {
             savedStatsSnapshot = stats
         }
     }
 
     private func saveChallenges() {
-        if savedDailySnapshot != dailyState {
-            Self.write(dailyState, to: Self.dailyURL)
+        if savedDailySnapshot != dailyState,
+           Self.write(dailyState, to: Self.dailyURL) {
             savedDailySnapshot = dailyState
         }
-        if savedCollectionSnapshot != collectionState {
-            Self.write(collectionState, to: Self.collectionsURL)
+        if savedCollectionSnapshot != collectionState,
+           Self.write(collectionState, to: Self.collectionsURL) {
             savedCollectionSnapshot = collectionState
         }
-        if savedAchievementSnapshot != achievementState {
-            Self.write(achievementState, to: Self.achievementsURL)
+        if savedAchievementSnapshot != achievementState,
+           Self.write(achievementState, to: Self.achievementsURL) {
             savedAchievementSnapshot = achievementState
         }
-        if savedWeeklySnapshot != weeklyState {
-            Self.write(weeklyState, to: Self.weeklyURL)
+        if savedWeeklySnapshot != weeklyState,
+           Self.write(weeklyState, to: Self.weeklyURL) {
             savedWeeklySnapshot = weeklyState
         }
-        if savedSeasonSnapshot != seasonState {
-            Self.write(seasonState, to: Self.seasonURL)
+        if savedSeasonSnapshot != seasonState,
+           Self.write(seasonState, to: Self.seasonURL) {
             savedSeasonSnapshot = seasonState
         }
-        if savedAlbumSnapshot != albumState {
-            Self.write(albumState, to: Self.albumURL)
+        if savedAlbumSnapshot != albumState,
+           Self.write(albumState, to: Self.albumURL) {
             savedAlbumSnapshot = albumState
         }
-        if savedPuzzleSnapshot != puzzleState {
-            Self.write(puzzleState, to: Self.puzzlesURL)
+        if savedPuzzleSnapshot != puzzleState,
+           Self.write(puzzleState, to: Self.puzzlesURL) {
             savedPuzzleSnapshot = puzzleState
         }
-        if savedClimbSnapshot != climbState {
-            Self.write(climbState, to: Self.climbURL)
+        if savedClimbSnapshot != climbState,
+           Self.write(climbState, to: Self.climbURL) {
             savedClimbSnapshot = climbState
         }
     }
@@ -638,8 +670,9 @@ final class GameController: ObservableObject {
            settings.klondikeDraw != old.klondikeDraw || settings.spiderSuits != old.spiderSuits {
             showMessage(L("settings.note"))
         }
-        Self.write(settings, to: Self.settingsURL)
-        savedSettingsSnapshot = settings
+        if Self.write(settings, to: Self.settingsURL) {
+            savedSettingsSnapshot = settings
+        }
         bump()
     }
 
@@ -1489,7 +1522,10 @@ final class GameController: ObservableObject {
         dailyStars(on: today)
     }
 
-    var dailyStarsPossible: Int { 25 }
+    /// 일일 6게임×3 + 이벤트×3 + 보물 6(게임당 1) + 변형 1 + 임무 1.
+    var dailyStarsPossible: Int {
+        GameKind.allCases.count * 3 + 3 + GameKind.allCases.count + 2
+    }
 
     var dailyStreak: Int {
         GameKind.allCases.map {
@@ -2142,6 +2178,12 @@ final class GameController: ObservableObject {
             showMessage(L("msg.twist.noUndo"))
             return
         }
+        // 시간 제한 패배는 판을 되살려도 시간이 이미 지나 곧바로 다시 패배한다.
+        if wasLost, let limit = activeDailyTwist?.timeLimit, elapsed > limit {
+            SoundPlayer.shared.play(.invalid)
+            showMessage(L("msg.twist.timeout"))
+            return
+        }
         // 패배를 되살릴 때는 등반 실행 취소 예산을 쓰지 않는다.
         if !wasLost, isClimbing, climbState.run?.stageUndo == 0 {
             SoundPlayer.shared.play(.invalid)
@@ -2184,6 +2226,7 @@ final class GameController: ObservableObject {
     var canUndo: Bool {
         if activeDailyTwist?.blocksUndo == true { return false }
         if game.status == .lost {
+            if let limit = activeDailyTwist?.timeLimit, elapsed > limit { return false }
             // 패배 패널을 닫기 전에는 등반 예산과 무관하게 한 번 되살릴 수 있다.
             return pendingLoss && (lossRecovery != nil || !undoStack.isEmpty)
         }
@@ -2208,8 +2251,9 @@ final class GameController: ObservableObject {
         if game.moves > 0 { hasStartedClock = true }
         selection = nil
         hint = nil
-        if settings.autoMoveEnabled { autoMoveSafeCards() }
-        if settings.autoFinishEnabled { autoFinishIfPossible() }
+        // 플레이어의 수와 자동 이동·자동 클리어를 한 묶음으로 되돌린다.
+        if settings.autoMoveEnabled { autoMoveSafeCards(recordUndo: false) }
+        if settings.autoFinishEnabled { autoFinishIfPossible(recordUndo: false) }
         recordTreasure(active: activeChallenge)
         checkOutcome()
         save()
@@ -2251,7 +2295,7 @@ final class GameController: ObservableObject {
     }
 
     /// 안전한 카드만 파운데이션으로 자동 이동한다(한 번에 묶어 실행 취소 1회).
-    func autoMoveSafeCards() {
+    func autoMoveSafeCards(recordUndo: Bool = true) {
         guard game.status == .playing else { return }
         guard !autoFoundationSources().isEmpty else { return }
         let before = game.snapshot()
@@ -2279,18 +2323,20 @@ final class GameController: ObservableObject {
             if !moved { break }
         }
         if movedAny {
-            undoStack.append(before)
-            trimUndo()
+            if recordUndo {
+                undoStack.append(before)
+                trimUndo()
+            }
             SoundPlayer.shared.play(.place)
         }
     }
 
     /// 파운데이션으로만 끝까지 올릴 수 있으면(=이미 이긴 판) 한 번에 클리어한다.
-    func autoFinishIfPossible() {
+    func autoFinishIfPossible(recordUndo: Bool = true) {
         guard game.status == .playing else { return }
         switch kind {
         case .yukon:
-            autoFinishYukon()
+            autoFinishYukon(recordUndo: recordUndo)
         default:
             guard !autoFoundationSources().isEmpty else { return }
             let probe = GameFactory.make(kind: kind, seed: game.seed, options: game.options)
@@ -2299,8 +2345,10 @@ final class GameController: ObservableObject {
 
             let before = game.snapshot()
             if drainFoundations(game) {
-                undoStack.append(before)
-                trimUndo()
+                if recordUndo {
+                    undoStack.append(before)
+                    trimUndo()
+                }
                 SoundPlayer.shared.play(.place)
             }
         }
@@ -2308,7 +2356,7 @@ final class GameController: ObservableObject {
 
     /// 유콘: 전 카드가 앞면인 종반이면 승리 수순을 탐색해 한 번에 적용한다.
     /// 탐색하지 못하면 파운데이션 배출만 시도한다.
-    private func autoFinishYukon() {
+    private func autoFinishYukon(recordUndo: Bool) {
         let remaining = (0..<Yukon.columns).reduce(0) {
             $0 + game.count(PileID(.tableau, $1))
         }
@@ -2327,8 +2375,10 @@ final class GameController: ObservableObject {
                 if !ok { applied = false; break }
             }
             if applied && game.status == .won {
-                undoStack.append(before)
-                trimUndo()
+                if recordUndo {
+                    undoStack.append(before)
+                    trimUndo()
+                }
                 SoundPlayer.shared.play(.place)
             } else {
                 game.restore(before)
@@ -2341,8 +2391,10 @@ final class GameController: ObservableObject {
         guard drainFoundations(probe) && probe.status == .won else { return }
         let before = game.snapshot()
         if drainFoundations(game) {
-            undoStack.append(before)
-            trimUndo()
+            if recordUndo {
+                undoStack.append(before)
+                trimUndo()
+            }
             SoundPlayer.shared.play(.place)
         }
     }
