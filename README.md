@@ -106,6 +106,11 @@ Requires macOS 14+ and Xcode command line tools.
 
 ## Status
 
+v0.9.2 — full refactoring: documentation synced with the source, rule fixes (Spider stock guard and empty-column
+auto-move, TriPeaks end-state guard, Yukon hint reverse-move), snapshot validation with corrupted-JSON quarantine,
+undo refusal after a timeout defeat, single-undo auto-move cleanup, card-face path and catalog caches, and
+`--bench` memory/cold-start measurements.
+
 v0.9.1 — the bottom Adventure button and ⌘J now always open the Adventure sheet (Weekly tab), even while a
 collection is active. The top “now playing” chip still returns to the current challenge.
 
@@ -159,8 +164,8 @@ the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
 Card art draws spades/clubs as one filled path (no light seam inside a pip) and keeps the corner index suit clear of the first pip.
-Rules tests 53/53, headless UI/state self-test 1063/1063, 53 reference screenshots.
-The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.1, build 40).
+Rules tests 55/55, headless UI/state self-test 1071/1071, 53 reference screenshots.
+The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.2, build 41).
 
 ## Install
 
