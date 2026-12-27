@@ -12,11 +12,12 @@ All deals, challenges, and collections are generated locally — no Microsoft as
 
 ![MS-Solitaire Klondike game](docs/landing/play.png)
 
-| Board | Settings — GitHub link | Help — GitHub link | App icon |
+| Board | Settings — appearance preview | Help — rules & shortcuts | App icon |
 |---|---|---|---|
 | ![Board](docs/landing/board.png) | ![Settings](docs/landing/settings.png) | ![How to Play](docs/landing/help.png) | ![Icon](docs/landing/icon.png) |
 
-Settings and How to Play link straight to the GitHub repository. The static landing page is live at
+Settings shows a live 224×164 preview of the selected table, card face, and card back, alongside Reset All Data.
+How to Play covers all six games, shortcuts, and links to the GitHub repository and releases. The static landing page is live at
 [ethanlee-mac.github.io/MS-Solitaire](https://ethanlee-mac.github.io/MS-Solitaire/) (source: `docs/index.html`)
 and supports English and Korean.
 
@@ -106,6 +107,15 @@ Requires macOS 14+ and Xcode command line tools.
 
 ## Status
 
+v0.9.3 — card art overhaul and appearance controls: three selectable card faces (**Classic** default,
+**Letterpress vertical**, **Letterpress horizontal**) and eight patterned card backs (including laurel and aurora),
+with a 224×164 live preview in Settings → Appearance. Letterpress uses ivory paper, a gold hairline frame, Georgia
+Bold serif indices, and symbolic court cards (K/Q/J). Card faces are pre-rendered as 3x `CGImage` bitmaps
+(`CardFaceImage`) so a live-canvas vector tiling glitch can no longer break pips (5♠ center pip). **Reset All Data**
+in Settings → Data erases settings, all progress, the current game, and saved JSON/corrupt backups to return to a
+fresh install. Rules tests 55/55, headless self-test 1158/1158, 54 reference screenshots (`--bench`: Spider 104-card
+board 0.70ms, memory 98.4MB).
+
 v0.9.2 — full refactoring: documentation synced with the source, rule fixes (Spider stock guard and empty-column
 auto-move, TriPeaks end-state guard, Yukon hint reverse-move), snapshot validation with corrupted-JSON quarantine,
 undo refusal after a timeout defeat, single-undo auto-move cleanup, card-face path and catalog caches, and
@@ -163,14 +173,7 @@ a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
 the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
-Card art offers three selectable faces (Classic default, Letterpress vertical, Letterpress horizontal) plus eight
-patterned card backs (including laurel and aurora). Classic restores the white card with sans-serif indices and letter
-court ranks; Letterpress uses ivory paper with a gold hairline frame, Georgia Bold serif indices, and symbolic court
-cards (K/Q/J). The Settings → Appearance section shows a 224×164 live preview of the selected table, card face, and
-card back. Spades/clubs are filled as one path (no light seam inside a pip), the corner index suit stays clear of
-the first pip, and each rank glyph fits inside the 28pt fanned strip.
-Rules tests 55/55, headless UI/state self-test 1132/1132, 54 reference screenshots.
-The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.2, build 41).
+The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.3, build 42).
 
 ## Install
 
