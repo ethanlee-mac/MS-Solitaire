@@ -2,10 +2,10 @@
 > 정리 기준 2026-12-26. 남은 일은 여기 한 곳에만 모은다.
 
 ## ⓪ 다음 세션 시작점
-- **상태**: **카드 아트 고도화(letterpress v2) 구현·검증 완료** — 브랜치 `feat/card-art`(A안 Georgia Bold 인덱스·심볼릭 코트·뒷면 8종), PR 생성·머지 대기
+- **상태**: **v0.9.3 릴리스 준비** — 카드 앞면 3종·모양 미리보기·5♠ 핍 깨짐 수정·모든 데이터 초기화·문서·랜딩 갱신. `release/v0.9.3` PR 머지 후 태그·릴리스·패키징 대기
 - **기준**: `/Users/lee/Documents/Apps/MS-Solitaire` · 설정 `~/Library/Application Support/MS-Solitaire/`
-- **검증 명령**: `./build.sh test` (규칙 55) · `./build.sh selftest` (자체 검사 1087) · `./build.sh bench` (board 0.66 · root 7.43ms) · `./build.sh shots` (53장)
-- **바로 할 일**: PR 머지 → 사용자 실기 확인(새 카드 아트: 겹친 28pt 스트립·코너 인덱스·코트 K/Q/J·뒷면 8종). 릴리스·패키징은 사용자 지시 후.
+- **검증 명령**: `./build.sh test` (규칙 55) · `./build.sh selftest` (자체 검사 1158) · `./build.sh bench` (board 0.70 · root 8.65ms) · `./build.sh shots` (54장)
+- **바로 할 일**: PR 머지 → `v0.9.3` 태그·GitHub 릴리스(`MS-Solitaire-0.9.3.zip`) → `./build.sh package`로 설치본 0.9.3(42) 재패키징 → 사용자 실기 확인(새 카드 앞면·224×164 미리보기·모든 데이터 초기화).
 
 ## ① 진행 중 (v0.6·v0.7 — 주간·수집)
 - [x] **v0.7.22 무한 등반** — 5게임 로테이션·5승마다 랩·랩별 난이도·유물 6종·목숨 3·일일 등반·기록·등반 탭

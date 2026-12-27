@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MS-Solitaire — macOS 솔리테어 6게임</title>
-<meta name="description" content="Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기는 네이티브 macOS 솔리테어. Swift 6 + SwiftUI Canvas, 외부 런타임 없음.">
+<meta name="description" content="Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기는 네이티브 macOS 솔리테어. 카드 앞면 3종·뒷면 8종·실시간 미리보기, Swift 6 + SwiftUI Canvas, 외부 런타임 없음.">
 <link rel="icon" type="image/png" href="landing/icon.png">
 <style>
   :root {
@@ -181,6 +181,7 @@
         <li data-en="macOS 14+" data-ko="macOS 14+">macOS 14+</li>
         <li data-en="6 games" data-ko="6게임">6게임</li>
         <li data-en="120 collection challenges" data-ko="컬렉션 120도전">컬렉션 120도전</li>
+        <li data-en="3 card faces · 8 card backs" data-ko="카드 앞면 3종 · 뒷면 8종">카드 앞면 3종 · 뒷면 8종</li>
         <li data-en="English · 한국어" data-ko="영어 · 한국어">영어 · 한국어</li>
         <li data-en="No accounts" data-ko="계정 불필요">계정 불필요</li>
       </ul>
@@ -192,7 +193,7 @@
         <div class="shot-frame">
           <img src="landing/play.png" alt="MS-Solitaire Klondike game" data-alt-en="MS-Solitaire Klondike game" data-alt-ko="MS-Solitaire 클론다이크 게임 화면">
         </div>
-        <figcaption data-en="Classic green table, flat crisp cards, and a single dark chrome bar — Klondike, draw 1." data-ko="클래식 초록 탁자, 평평하고 또렷한 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.">클래식 초록 탁자, 평평하고 또렷한 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.</figcaption>
+        <figcaption data-en="Classic green table, letterpress cards, and a single dark chrome bar — Klondike, draw 1." data-ko="클래식 초록 탁자, 레터프레스 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.">클래식 초록 탁자, 레터프레스 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.</figcaption>
       </figure>
     </section>
 
@@ -227,8 +228,8 @@
         </article>
         <article class="feature">
           <div class="glyph">⌘</div>
-          <h3 data-en="Native quality of life" data-ko="네이티브 편의 기능">네이티브 편의 기능</h3>
-          <p data-en="Full undo, smart hints, safe auto-moves, keyboard shortcuts, an activity chip to jump back into a game, and local-only saves." data-ko="완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 진행 중인 판으로 돌아가는 모험 칩, 기기 안에만 저장.">완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 진행 중인 판으로 돌아가는 모험 칩, 기기 안에만 저장.</p>
+          <h3 data-en="Card art &amp; native polish" data-ko="카드 아트와 네이티브 마감">카드 아트와 네이티브 마감</h3>
+          <p data-en="Three card faces (Classic, Letterpress vertical/horizontal), eight card backs, and a live 224×164 appearance preview. Full undo, smart hints, safe auto-moves, keyboard shortcuts, local-only saves, and one-click Reset All Data." data-ko="카드 앞면 3종(클래식·레터프레스 세로/가로), 카드 뒷면 8종, 224×164 실시간 모양 미리보기. 완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 기기 안에만 저장, 모든 데이터 초기화까지.">카드 앞면 3종(클래식·레터프레스 세로/가로), 카드 뒷면 8종, 224×164 실시간 모양 미리보기. 완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 기기 안에만 저장, 모든 데이터 초기화까지.</p>
         </article>
       </div>
     </section>
@@ -282,21 +283,21 @@
       <div class="gallery">
         <figure>
           <div class="shot-frame">
-            <img src="landing/board.png" alt="MS-Solitaire board">
+            <img src="landing/board.png" alt="MS-Solitaire FreeCell board">
           </div>
-          <figcaption data-en="Live table with card faces, fanned columns, and the top bar." data-ko="카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.">카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.</figcaption>
+          <figcaption data-en="Live table with letterpress card faces, fanned columns, and the top bar." data-ko="레터프레스 카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.">레터프레스 카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.</figcaption>
         </figure>
         <figure>
           <div class="shot-frame">
             <img src="landing/settings.png" alt="MS-Solitaire settings">
           </div>
-          <figcaption data-en="Settings: table themes, card backs, language, and the GitHub repository link." data-ko="설정: 탁자 테마, 카드 뒷면, 언어, GitHub 저장소 링크.">설정: 탁자 테마, 카드 뒷면, 언어, GitHub 저장소 링크.</figcaption>
+          <figcaption data-en="Settings: live 224×164 appearance preview, three card faces, eight card backs, table themes, language, and Reset All Data." data-ko="설정: 224×164 실시간 모양 미리보기, 카드 앞면 3종·뒷면 8종, 탁자 테마, 언어, 모든 데이터 초기화.">설정: 224×164 실시간 모양 미리보기, 카드 앞면 3종·뒷면 8종, 탁자 테마, 언어, 모든 데이터 초기화.</figcaption>
         </figure>
         <figure>
           <div class="shot-frame">
             <img src="landing/help.png" alt="MS-Solitaire how to play">
           </div>
-          <figcaption data-en="How to Play with rules, shortcuts, and a link to the source and releases on GitHub." data-ko="규칙·단축키와 GitHub 소스·릴리스 링크가 있는 도움말.">규칙·단축키와 GitHub 소스·릴리스 링크가 있는 도움말.</figcaption>
+          <figcaption data-en="How to Play with rules for all six games, shortcuts, and a link to the source and releases on GitHub." data-ko="여섯 게임 규칙과 단축키, GitHub 소스·릴리스 링크가 있는 도움말.">여섯 게임 규칙과 단축키, GitHub 소스·릴리스 링크가 있는 도움말.</figcaption>
         </figure>
         <figure>
           <div class="shot-frame" style="display:flex;align-items:center;justify-content:center;padding:34px;background:radial-gradient(circle at 50% 35%, #0f8449, #053a20);">
@@ -318,7 +319,7 @@ cd MS-Solitaire
 ./build.sh selftest
 ./build.sh package
 open ~/Applications/MS-Solitaire.app</code></pre>
-          <p class="note" data-en="Requires macOS 14 or later and a Swift 6 toolchain. Saves stay in ~/Library/Application Support/MS-Solitaire." data-ko="macOS 14 이상과 Swift 6 툴체인이 필요합니다. 저장 데이터는 ~/Library/Application Support/MS-Solitaire에 남습니다.">macOS 14 이상과 Swift 6 툴체인이 필요합니다. 저장 데이터는 ~/Library/Application Support/MS-Solitaire에 남습니다.</p>
+          <p class="note" data-en="Requires macOS 14 or later and a Swift 6 toolchain. Saves stay in ~/Library/Application Support/MS-Solitaire; Reset All Data in Settings clears them and returns to a fresh install." data-ko="macOS 14 이상과 Swift 6 툴체인이 필요합니다. 저장 데이터는 ~/Library/Application Support/MS-Solitaire에 남으며, 설정의 모든 데이터 초기화로 처음 설치 상태로 되돌릴 수 있습니다.">macOS 14 이상과 Swift 6 툴체인이 필요합니다. 저장 데이터는 ~/Library/Application Support/MS-Solitaire에 남으며, 설정의 모든 데이터 초기화로 처음 설치 상태로 되돌릴 수 있습니다.</p>
         </div>
         <figure style="margin:0">
           <div class="shot-frame">
@@ -334,7 +335,7 @@ open ~/Applications/MS-Solitaire.app</code></pre>
 
 <footer>
   <div class="wrap">
-    <span>© MS-Solitaire · MIT License</span>
+    <span>© MS-Solitaire · MIT License · v0.9.3</span>
     <span class="spacer"></span>
     <a href="https://github.com/ethanlee-mac/MS-Solitaire" data-en="GitHub repository" data-ko="GitHub 저장소">GitHub 저장소</a>
     <a href="https://github.com/ethanlee-mac/MS-Solitaire/releases" data-en="Releases" data-ko="릴리스">릴리스</a>
