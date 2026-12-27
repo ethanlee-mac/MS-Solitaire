@@ -615,6 +615,7 @@ enum SelfTest {
         checkClock()
         checkTimeoutUndo()
         checkCardArt()
+        checkCardFaceBitmap()
         checkCardBackBitmap()
         checkRender()
 
@@ -3740,6 +3741,82 @@ enum SelfTest {
             let values = CardFaceStyle.allCases.compactMap { styleSums[$0] }
             expect(Set(values).count == values.count, "앞면 스타일 3종 렌더 구분", "\(values)")
         }
+    }
+
+    /// 앞면을 미리 구운 비트맵으로 그리는 경로를 확인한다.
+    ///
+    /// 실제 창에서 Canvas가 벡터 앞면 경로를 타일 단위로 래스터화하다가 5♠ 가운데 핍의
+    /// 윗머리가 위로 솟은 막대와 마름모로 바뀌었다. 이제 보드·드래그·애니메이션·미리보기
+    /// 모두 스타일·카드별 `CGImage` 한 장만 그리고, 비트맵은 한 번만 구워 재사용한다.
+    private static func checkCardFaceBitmap() {
+        let card = Card(id: 0, suit: .spades, rank: .five)
+        let size = Metrics.cardSize
+        let pixelW = Int((size.width * CardFaceImage.rasterScale).rounded())
+        let pixelH = Int((size.height * CardFaceImage.rasterScale).rounded())
+        for style in CardFaceStyle.allCases {
+            guard let image = CardFaceImage.image(style: style, card: card) else {
+                expect(false, "\(style.rawValue) 5♠ 앞면 비트맵")
+                continue
+            }
+            expect(image.width == pixelW && image.height == pixelH,
+                   "\(style.rawValue) 5♠ 앞면 비트맵 3x 크기", "\(image.width)x\(image.height)")
+            let again = CardFaceImage.image(style: style, card: card)
+            expect(again === image, "\(style.rawValue) 5♠ 앞면 비트맵 캐시 재사용")
+            expect(CardFaceImage.cached(style: style, card: card) === image,
+                   "\(style.rawValue) 5♠ 앞면 비트맵 캐시 조회")
+
+            // 5♠ 가운데 핍: 정상 스페이드는 핍 상자 안에서 한 덩어리다.
+            // 깨졌던 모양(위로 솟은 두 막대 + 가운데 마름모)은 상자 안에서 여러 조각으로 갈라진다.
+            if style == .letterpress, let px = grayPixels(image) {
+                let rect = CGRect(origin: .zero, size: size)
+                let layout = pipLayout(rank: .five, in: rect)
+                let center = layout.centers.min {
+                    abs($0.x - rect.midX) + abs($0.y - rect.midY)
+                        < abs($1.x - rect.midX) + abs($1.y - rect.midY)
+                }
+                guard layout.centers.count == 5, let center else {
+                    expect(false, "5♠ 가운데 핍 찾기")
+                    continue
+                }
+                let u = CGFloat(px.w) / size.width
+                let half = layout.size / 2
+                let x0 = max(0, Int(((center.x - half - 0.5) * u).rounded()))
+                let x1 = min(px.w, Int(((center.x + half + 0.5) * u).rounded()))
+                let y0 = max(0, Int(((center.y - half - 0.5) * u).rounded()))
+                let y1 = min(px.h, Int(((center.y + half + 0.5) * u).rounded()))
+                let blobs = darkBlobs(px, x0: x0, y0: y0, x1: x1, y1: y1)
+                expect(blobs.count == 1, "5♠ 가운데 핍 한 덩어리", "덩어리 \(blobs.count)개")
+                // 핍 위쪽(코너 인덱스 스트립 아래)에서 중심 열 양옆의 위 핍 틈새에는 잉크가 없어야 한다.
+                let stripBottom = Int(((CardCornerIndex.stackedStrip + 1) * u).rounded())
+                if y0 > stripBottom {
+                    let gapX0 = max(0, Int((center.x - 1.5) * u))
+                    let gapX1 = min(px.w, Int((center.x + 1.5) * u))
+                    var above = 0
+                    for y in stripBottom..<y0 {
+                        for x in gapX0..<gapX1 where px.data[y * px.w + x] < 100 { above += 1 }
+                    }
+                    expect(above == 0, "5♠ 가운데 핍 위 여분 잉크 없음", "잉여 픽셀 \(above)개")
+                }
+            }
+        }
+
+        // 보물 표시는 같은 카드라도 다른 비트맵으로 굽는다.
+        let plain = CardFaceImage.image(style: .letterpress, card: card)
+        let treasure = CardFaceImage.image(style: .letterpress, card: card, treasure: true)
+        expect(plain != nil && treasure != nil && plain !== treasure,
+               "보물 표시 앞면 비트맵 분리 키")
+
+        // 실제 그리기 경로(`drawCardFace`)가 캐시에 앞면 비트맵을 올리고 그대로 그리는지 확인한다.
+        CardFaceImage.clearCache()
+        let renderer = ImageRenderer(content: CardFaceProbe(rank: .five, suit: .spades, scale: 1))
+        guard let rendered = renderer.cgImage, let px = grayPixels(rendered) else {
+            expect(false, "5♠ 앞면 비트맵 그리기 렌더")
+            return
+        }
+        expect(CardFaceImage.cached(style: .letterpress, card: card) != nil,
+               "drawCardFace가 앞면 비트맵 경로를 쓴다")
+        let blobs = darkBlobs(px, x0: 0, y0: px.h / 6, x1: px.w, y1: px.h * 5 / 6)
+        expect(blobs.count >= 5, "5♠ 비트맵 핍 그리기", "덩어리 \(blobs.count)개")
     }
 
     /// 뒷면을 미리 구운 비트맵으로 그리는 경로를 확인한다.

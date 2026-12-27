@@ -334,8 +334,22 @@ func drawLetterpressCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGR
 }
 
 /// 카드 앞면을 선택한 스타일로 그린다.
+///
+/// 실제 창에서는 Canvas가 벡터 경로를 타일 단위로 래스터화하면서 스페이드 핍의
+/// 일부가 깨졌다. `CardFaceImage`가 미리 구운 비트맵을 한 장 그려 그 경로를 없앤다.
+@MainActor
 func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
                   style: CardFaceStyle = .classic, treasure: Bool = false) {
+    if let image = CardFaceImage.image(style: style, card: card, treasure: treasure) {
+        ctx.draw(Image(decorative: image, scale: 1, orientation: .up), in: rect)
+        return
+    }
+    drawCardFaceVector(&ctx, card: card, rect: rect, style: style, treasure: treasure)
+}
+
+/// 벡터 경로로 직접 그리는 앞면(비트맵 생성·자체 검사용).
+func drawCardFaceVector(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
+                        style: CardFaceStyle = .classic, treasure: Bool = false) {
     switch style {
     case .classic:
         drawClassicCardFace(&ctx, card: card, rect: rect, treasure: treasure)
