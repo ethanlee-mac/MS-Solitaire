@@ -36,15 +36,16 @@ The same difficulty badge appears in the top bar, the game-switch menu, Settings
 
 ## Daily Challenges & Star Club
 
-Each day every game gets a fixed deal with three goals and three stars. One ranked attempt
-per game is recorded; replays are practice. A separate **Today's Event** rotates the game,
-rules, and title each day. Stars feed the **Star Club**, which unlocks three more tables,
+Each day every game gets a freshly generated deal with three goals and three stars, saved once so it stays
+the same for the rest of the day and across relaunches until data is reset. One ranked attempt per game is
+recorded; replays are practice. A separate **Today's Event** is generated each day with its own game,
+rules, and title. Stars feed the **Star Club**, which unlocks three more tables,
 three more card backs, and 18 badges across 20 levels. Past level 20, every 50 stars raises
 an **Honor rank I–X**, adding royal/ember tables, laurel/aurora card backs, and a Hall of Fame badge.
 
 **Today's extras** sit on top of the daily deal:
 
-- **Treasure** — three gold-framed cards per game (seeded by date and options). Get all three
+- **Treasure** — three gold-framed cards per game (generated once from stored seeds). Get all three
   to a foundation or off the table for one star. Six per day at most.
 - **Missions** — three action goals for today (win two games, clear without undo, score 2,000, …).
   Clear all three for one star.
@@ -56,9 +57,10 @@ Treasure, missions, and twists only count for today's date.
 
 ## Collections
 
-**Collections** are fixed challenge sets inside the Star Club: five game collections (eight
+**Collections** are challenge sets inside the Star Club: five game collections (eight
 deals each) and sixteen mixed collections (five deals each), for **120 challenges** in total.
-Every challenge has three goals — beat the deal for its **crown**, and each goal you meet
+Each challenge's deal, options, and goals come from a stored random seed chosen within the
+verified pool. Every challenge has three goals — beat the deal for its **crown**, and each goal you meet
 adds a **star**. Challenges are replayable and keep your best result. Mixed collections
 unlock as your Star Club level rises.
 
@@ -69,17 +71,17 @@ unlock as your Star Club level rises.
 - **Endless climb** — a five-game relay (Klondike → FreeCell → Spider → Pyramid → TriPeaks) with
   three lives, two undos and one hint per stage. Five wins raises the lap and ramps difficulty
   (Klondike draw 3 from lap 3, Spider 2 suits from lap 2 and 4 from lap 5). After each win, pick
-  one of three relics from six types to stack bonuses. A daily seeded climb and best-score
-  records are kept in `climb.json`.
+  one of three relics from six types to stack bonuses. A daily climb generated from a stored
+  seed and best-score records are kept in `climb.json`.
 - **Weekly expedition** — a Monday–Sunday relay across the five games with two lives. Win a stage
-  for a star; clear all five to open a chest worth 1–3 stars. Every stage reuses a verified
-  collection deal, so no week is unwinnable.
+  for a star; clear all five to open a chest worth 1–3 stars. The week's order and stages are
+  generated once from stored seeds using verified collection deals, so no week is unwinnable.
 - **Season track** — daily, event, and weekly stars in the month earn XP. Six tiers (40–550 XP)
   grant 2–6 bonus stars once each, and a new month lets you claim again.
-- **Card album** — every win unlocks one of 52 cards. Complete a suit for a star, and all 52 for
+- **Card album** — every win unlocks one of 52 cards in a stored random order. Complete a suit for a star, and all 52 for
   three more.
-- **Puzzle lab** — three deals per game that rotate each week (Monday–Sunday) through a pool
-  of eight verified seeds, with a par move count. Win within par without hints for all three
+- **Puzzle lab** — three deals per game that change each week (Monday–Sunday); each slot picks
+  from eight audited verified seeds, with a par move count. Win within par without hints for all three
   stars; the best result is kept.
 - **Game rank** — 0/3/8/15/30/50 wins for six ranks from Rookie to Legend, shown in Statistics.
 
@@ -106,6 +108,13 @@ rearranges tableau cards to finish). Both auto options are on by default and can
 Requires macOS 14+ and Xcode command line tools.
 
 ## Status
+
+v0.9.4 — random content seeds with immutable saves: every deal, daily challenge, event, treasure, mission,
+twist, collection, weekly expedition, album order, puzzle, and daily climb is generated once from a random
+seed in the verified pool and saved in `content.json` (`ContentBook`), so a created game never changes across
+relaunches. **Reset All Data** now erases everything including `content.json` and regenerates today's and
+this week's content from scratch with new random seeds. Rules tests 55/55, headless self-test 1192/1192,
+54 reference screenshots (`--bench`: Spider 104-card board 0.72ms, memory 76.8MB).
 
 v0.9.3 — card art overhaul and appearance controls: three selectable card faces (**Classic** default,
 **Letterpress vertical**, **Letterpress horizontal**) and eight patterned card backs (including laurel and aurora),
@@ -173,7 +182,7 @@ a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
 the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
-The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.3, build 42).
+The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.4, build 43).
 
 ## Install
 
@@ -184,7 +193,7 @@ open ~/Applications/MS-Solitaire.app
 
 ## Data
 
-- Settings, stats, daily/event results, collection results, climb/weekly/season/album/puzzle progress, badges, and the current game: `~/Library/Application Support/MS-Solitaire/`
+- Settings, stats, daily/event results, collection results, climb/weekly/season/album/puzzle progress, badges, content seeds (`content.json`), and the current game: `~/Library/Application Support/MS-Solitaire/`
 - Log: `~/Library/Logs/MS-Solitaire.log`
 
 ## Docs

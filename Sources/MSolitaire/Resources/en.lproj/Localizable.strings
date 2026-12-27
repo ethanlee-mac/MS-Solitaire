@@ -128,7 +128,7 @@
 "settings.reset.stats" = "Reset Statistics";
 "settings.reset.all" = "Reset All Data";
 "settings.appearance.note" = "More tables and card backs unlock in the Star Club.";
-"settings.about" = "MS-Solitaire 0.9.3 · macOS 14+";
+"settings.about" = "MS-Solitaire 0.9.4 · macOS 14+";
 "settings.github" = "GitHub Repository";
 
 "theme.green" = "Classic green";
@@ -178,13 +178,13 @@
 "help.yukon.title" = "Yukon";
 "help.yukon.body" = "Move any face-up card and the cards on top of it onto a card one rank higher of the opposite color. Any card can go into an empty column. There is no stock: the four foundations build from Ace to King.";
 "help.daily.title" = "Daily Challenges & Star Club";
-"help.daily.body" = "Every game has a fixed daily deal with three goals and three stars. Open the date picker to play any day from the 1st of the month two months ago through today; the calendar dots show each day's progress. One ranked attempt is recorded per game each day; replays are practice. Today's Event is a rotating special deal. Today's table also hides three gold-framed treasure cards, three missions, and a twist (no undo, no hints, a 12-minute limit, or a clean sheet); each adds bonus stars. Stars raise your Star Club level and unlock tables, card backs, and badges.";
+"help.daily.body" = "Every game gets a freshly generated daily deal with three goals and three stars, saved once so it stays unchanged until data is reset. Open the date picker to play any day from the 1st of the month two months ago through today; the calendar dots show each day's progress. One ranked attempt is recorded per game each day; replays are practice. Today's Event is a fresh random special deal each day. Today's table also hides three gold-framed treasure cards, three missions, and a twist (no undo, no hints, a 12-minute limit, or a clean sheet); each adds bonus stars. Stars raise your Star Club level and unlock tables, card backs, and badges.";
 "help.collections.title" = "Collections";
-"help.collections.body" = "Each game collection holds eight fixed deals, and each mixed collection holds five deals across all games. Challenges are replayable and keep your best result: beat a deal for its crown, and every goal you meet adds a star. Mixed collections unlock as your Star Club level rises.";
+"help.collections.body" = "Each game collection holds eight saved random-seed challenge deals, and each mixed collection holds five deals across all games. Challenges are replayable and keep your best result: beat a deal for its crown, and every goal you meet adds a star. Mixed collections unlock as your Star Club level rises.";
 "help.auto.title" = "Auto-move & auto-clear";
 "help.auto.body" = "Both are on by default in Settings > Play. Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon) automatically.";
 "help.adventure.title" = "Adventure: weekly, season, album, puzzles";
-"help.adventure.body" = "The weekly expedition is a five-stage relay across all games with two lives; win every stage to open a chest worth 1–3 stars. Each month's daily and weekly stars earn season XP for claimable bonus stars. Every win unlocks one card in the 52-card album. The puzzle lab replays fixed deals with a par move count.";
+"help.adventure.body" = "The weekly expedition is a five-stage relay across all games with two lives; win every stage to open a chest worth 1–3 stars. Each month's daily and weekly stars earn season XP for claimable bonus stars. Every win unlocks one card in the 52-card album. The puzzle lab rotates weekly deals with a stored verified seed and a par move count.";
 "help.shortcuts" = "⌘1–⌘5 switch games · ⌘N new game · ⌘R restart deal · ⌘Z undo · ⇧⌘H hint · ⌘D daily · ⇧⌘S Star Club · ⌘J adventure · ⇧⌘C collections";
 "help.github" = "Source code and releases on GitHub";
 
@@ -515,7 +515,7 @@
 "journey.tab.climb" = "Climb";
 "weekly.title" = "Weekly expedition";
 "weekly.rule" = "Five games in a row. Lose twice and the week restarts from stage 1. Finish all five to open the chest.";
-"weekly.note" = "Each stage is one fixed deal. Every stage you win adds a star; the chest adds 1–3 more based on remaining lives.";
+"weekly.note" = "Each stage is one saved verified deal. Every stage you win adds a star; the chest adds 1–3 more based on remaining lives.";
 "weekly.play" = "Play stage %d";
 "weekly.start" = "Start";
 "weekly.restart" = "Restart week";
