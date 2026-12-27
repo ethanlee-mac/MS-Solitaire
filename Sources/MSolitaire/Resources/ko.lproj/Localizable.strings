@@ -63,8 +63,8 @@
 "confirm.restart.collection" = "같은 도전이 처음부터 다시 시작됩니다. 이기거나 나가기 전에는 기록되지 않습니다.";
 "confirm.reset.title" = "통계를 초기화할까요?";
 "confirm.reset.body" = "되돌릴 수 없습니다.";
-"confirm.reset.progress.title" = "전체 진행을 초기화할까요?";
-"confirm.reset.progress.body" = "전적, 일일 도전, 컬렉션, 업적, 주간·시즌·앨범·퍼즐·등반 진행이 모두 지워집니다. 되돌릴 수 없습니다.";
+"confirm.reset.all.title" = "모든 데이터를 초기화할까요?";
+"confirm.reset.all.body" = "설정, 전적, 일일 도전, 컬렉션, 업적, 주간·시즌·앨범·퍼즐·등반 진행과 현재 판이 모두 지워지고 처음 설치한 상태로 돌아갑니다. 되돌릴 수 없습니다.";
 
 "msg.hint" = "강조된 카드를 표시된 자리로 옮기세요.";
 "msg.hint.stock" = "옮길 카드가 없습니다. 스톡을 넘기세요.";
@@ -126,7 +126,7 @@
 "settings.data" = "데이터";
 "settings.openfolder" = "데이터 폴더 열기";
 "settings.reset.stats" = "통계 초기화";
-"settings.reset.progress" = "진행 초기화";
+"settings.reset.all" = "모든 데이터 초기화";
 "settings.appearance.note" = "더 많은 탁자와 카드 뒷면은 별 클럽에서 열립니다.";
 "settings.about" = "MS-Solitaire 0.9.2 · macOS 14+";
 "settings.github" = "GitHub 저장소";
@@ -258,6 +258,7 @@
 "msg.event.started" = "오늘의 이벤트를 시작합니다.";
 "msg.event.started.past" = "지난 날짜의 이벤트를 시작합니다.";
 "msg.progress.reset" = "모든 진행을 초기화했습니다.";
+"msg.data.reset" = "모든 데이터를 초기화했습니다.";
 
 "event.title.0" = "황금 시간";
 "event.title.1" = "한밤의 질주";

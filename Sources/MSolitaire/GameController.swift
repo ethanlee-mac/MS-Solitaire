@@ -828,6 +828,88 @@ final class GameController: ObservableObject {
         bump()
     }
 
+    /// 설정·진행·현재 판·저장 파일을 모두 지워 처음 설치한 상태로 되돌린다.
+    ///
+    /// 설정을 기본값으로 되돌리고 저장 JSON(설정·전적·진행·현재 판)과 손상 백업을
+    /// 지운 뒤, 기본 설정의 새 클론다이크 판을 새 시드로 배분한다. 화면으로 열려
+    /// 있던 시트·결과 패널도 닫는다. 되돌릴 수 없으므로 호출 전 확인을 받는다.
+    func resetAllData() {
+        stopTimer()
+        suppressSettingsNote = true
+        settings = AppSettings()
+        suppressSettingsNote = false
+        stats = Stats()
+        dailyState = DailyState()
+        collectionState = CollectionState()
+        achievementState = AchievementState()
+        weeklyState = WeeklyState()
+        seasonState = SeasonState()
+        albumState = AlbumState()
+        puzzleState = PuzzleState(weekStart: currentWeekStart)
+        climbState = ClimbState()
+        activeChallenge = nil
+        collectionReturnID = nil
+        pendingNewKind = nil
+        pendingOptions = nil
+        showSettings = false
+        showStats = false
+        showDaily = false
+        showStarClub = false
+        showCollections = false
+        showJourney = false
+        showHelp = false
+        showNewConfirm = false
+        showRestartConfirm = false
+        achievementToastID = nil
+        treasureCacheKey = nil
+        treasureCache = nil
+        clearActionState()
+        Self.removeAllDataFiles()
+        // 처음 설치한 컨트롤러처럼: 디스크에는 파일이 없고 메모리 스냅숏은 비어 있다.
+        savedSettingsSnapshot = settings
+        savedStatsSnapshot = stats
+        savedDailySnapshot = dailyState
+        savedCollectionSnapshot = collectionState
+        savedAchievementSnapshot = achievementState
+        savedWeeklySnapshot = weeklyState
+        savedSeasonSnapshot = seasonState
+        savedAlbumSnapshot = albumState
+        savedPuzzleSnapshot = puzzleState
+        savedClimbSnapshot = climbState
+
+        let options = GameOptions(klondikeDraw: settings.klondikeDraw,
+                                  spiderSuits: settings.spiderSuits)
+        kind = .klondike
+        game = GameFactory.make(kind: .klondike,
+                                seed: VerifiedSeeds.randomSeed(kind: .klondike, options: options),
+                                options: options)
+        gameDay = today
+        elapsed = 0
+        startTimer()
+        showMessage(L("msg.data.reset"))
+        bump()
+    }
+
+    /// 앱 전용 데이터 폴더의 저장 JSON과 손상 백업을 지운다.
+    private static func removeAllDataFiles() {
+        let urls = [settingsURL, statsURL, saveURL, dailyURL, achievementsURL,
+                    collectionsURL, weeklyURL, seasonURL, albumURL, puzzlesURL, climbURL]
+        let names = urls.map(\.lastPathComponent)
+        let manager = FileManager.default
+        for url in urls {
+            try? manager.removeItem(at: url)
+        }
+        guard let items = try? manager.contentsOfDirectory(at: supportURL,
+                                                           includingPropertiesForKeys: nil) else {
+            return
+        }
+        for item in items where names.contains(where: {
+            item.lastPathComponent.hasPrefix($0 + ".corrupt-")
+        }) {
+            try? manager.removeItem(at: item)
+        }
+    }
+
     /// v0.2.0 호출부 호환.
     func resetStats() {
         resetProgress()

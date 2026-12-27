@@ -139,7 +139,7 @@ struct SettingsView: View {
                     Button(role: .destructive) {
                         showResetConfirm = true
                     } label: {
-                        Label(L("settings.reset.progress"), systemImage: "trash")
+                        Label(L("settings.reset.all"), systemImage: "trash")
                     }
                     .buttonStyle(.bordered)
                 }
@@ -160,13 +160,14 @@ struct SettingsView: View {
         .padding(20)
         .frame(width: 540)
         .background(Color(nsColor: .windowBackgroundColor))
-        .alert(L("confirm.reset.progress.title"), isPresented: $showResetConfirm) {
+        .alert(L("confirm.reset.all.title"), isPresented: $showResetConfirm) {
             Button(L("action.cancel"), role: .cancel) {}
             Button(L("action.reset"), role: .destructive) {
-                controller.resetProgress()
+                controller.resetAllData()
+                dismiss()
             }
         } message: {
-            Text(L("confirm.reset.progress.body"))
+            Text(L("confirm.reset.all.body"))
         }
     }
 

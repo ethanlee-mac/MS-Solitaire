@@ -618,6 +618,7 @@ enum SelfTest {
         checkCardFaceBitmap()
         checkCardBackBitmap()
         checkRender()
+        checkResetAllData()
 
         print("")
         if failures.isEmpty {
@@ -3748,6 +3749,76 @@ enum SelfTest {
     /// 실제 창에서 Canvas가 벡터 앞면 경로를 타일 단위로 래스터화하다가 5♠ 가운데 핍의
     /// 윗머리가 위로 솟은 막대와 마름모로 바뀌었다. 이제 보드·드래그·애니메이션·미리보기
     /// 모두 스타일·카드별 `CGImage` 한 장만 그리고, 비트맵은 한 번만 구워 재사용한다.
+    private static func checkResetAllData() {
+        guard let dir = GameController.dataDirectoryOverride else {
+            expect(false, "초기화 검사 폴더 준비")
+            return
+        }
+        let dataFiles = ["settings.json", "stats.json", "save.json", "daily.json",
+                         "achievements.json", "collections.json", "weekly.json",
+                         "season.json", "album.json", "puzzles.json", "climb.json"]
+        let controller = GameController()
+        controller.settings.table = "violet"
+        controller.settings.face = CardFaceStyle.letterpress.rawValue
+        controller.settings.klondikeDraw = 3
+        controller.settings.soundEnabled = false
+        controller.settings.autoMoveEnabled = false
+        var stats = Stats()
+        stats.recordWin(.klondike, options: GameOptions(klondikeDraw: 3, spiderSuits: 1),
+                        score: 500, time: 60)
+        var daily = DailyState()
+        daily.recordDaily(day: "2026-05-01", kind: .klondike, result: result(stars: 2))
+        var collections = CollectionState()
+        collections.record(challengeID: "game.klondike#0", result: result(stars: 3))
+        controller.restoreProgress(stats: stats, daily: daily, collections: collections,
+                                   achievements: AchievementState())
+        controller.startCollectionChallenge(id: "game.spider#2")
+        controller.tapStock()
+        controller.showSettings = true
+        controller.showWin = true
+        controller.saveNow()
+        let corrupt = dir.appendingPathComponent("save.json.corrupt-0001")
+        try? Data("{}".utf8).write(to: corrupt)
+        let existingBefore = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(existingBefore.contains("settings.json") && existingBefore.contains("stats.json")
+               && existingBefore.contains("save.json"),
+               "초기화 전 데이터 파일 존재", "\(existingBefore.count)개")
+
+        controller.resetAllData()
+
+        let existingAfter = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(dataFiles.allSatisfy { !existingAfter.contains($0) },
+               "초기화 후 저장 JSON 모두 삭제", "\(existingAfter.sorted())")
+        expect(existingAfter.allSatisfy { !$0.contains(".corrupt-") },
+               "초기화 후 손상 백업도 삭제", "\(existingAfter.sorted())")
+        expect(controller.settings == AppSettings(), "초기화 후 설정 기본값")
+        expect(controller.settings.soundEnabled && controller.settings.autoMoveEnabled,
+               "초기화 후 소리·자동 이동 기본값")
+        expect(controller.stats.games.isEmpty && controller.totalStars == 0,
+               "초기화 후 전적·별 0")
+        expect(controller.dailyState.daily.isEmpty, "초기화 후 일일 도전 기록 없음")
+        expect(controller.activeChallenge == nil, "초기화 후 도전 연결 해제")
+        expect(controller.kind == .klondike && controller.game.status == .playing
+               && controller.game.moves == 0,
+               "초기화 후 새 클론다이크 판")
+        expect(!controller.showSettings && !controller.showWin && !controller.showLost,
+               "초기화 후 열린 시트·결과 패널 닫힘")
+
+        // 처음 설치처럼: 종료 저장(saveNow)은 새 판의 save.json만 쓰고 설정·전적 파일은 다시 만들지 않는다.
+        controller.saveNow()
+        let existingAfterSave = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(existingAfterSave == ["save.json"], "초기화 직후 저장은 새 판만 기록",
+               "\(existingAfterSave.sorted())")
+        let relaunched = GameController()
+        expect(relaunched.settings == AppSettings() && relaunched.stats.games.isEmpty
+               && relaunched.kind == .klondike && relaunched.game.moves == 0
+               && relaunched.activeChallenge == nil,
+               "초기화 후 재실행도 처음 상태")
+    }
+
     private static func checkCardFaceBitmap() {
         let card = Card(id: 0, suit: .spades, rank: .five)
         let size = Metrics.cardSize

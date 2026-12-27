@@ -336,6 +336,9 @@
 - **저장**: `climb.json`·`weekly.json`·`season.json`·`album.json`·`puzzles.json`. 모두 없거나 필드가 빠져도
   기본값으로 읽는다. 진행 중 등반·주간·퍼즐 판은 `save.json`의 `challenge`(mode `.climb`/`.weekly`/`.puzzle`)로
   복원한다. 손상된 JSON·구조가 틀린 스냅숏은 `<파일>.corrupt-<타임스탬프>`로 옮겨 보존하고 새 상태로 시작한다.
+- **모든 데이터 초기화**: 설정 → 데이터 → `모든 데이터 초기화`(확인 창)는 설정·전적·일일·컬렉션·업적·주간·시즌·앨범·퍼즐·등반
+  진행과 현재 판, 앱 전용 폴더의 저장 JSON·손상 백업을 모두 지우고 처음 설치한 상태(기본 설정 + 새 클론다이크 판)로
+  되돌린다. 내장 도전·퍼즐 카탈로그(고정 시드)는 앱 코드에 있어 지워지지 않는다. `GameController.resetAllData()`.
 
 ## 10. 접근성
 - 모든 버튼에 `help`/`accessibilityLabel`. 카드 선택 상태는 색 외에 2px 테두리로도 표시.
