@@ -147,9 +147,29 @@ enum SelfTest {
              .padding(18)
              .background(Color(hex: "#1E5B3A")))
 
+        // 카드 앞면 3종 비교 — 클래식 · 레터프레스 세로(A) · 레터프레스 가로(B).
+        emit("card-faces",
+             VStack(alignment: .leading, spacing: 14) {
+                 ForEach(CardFaceStyle.allCases, id: \.self) { style in
+                     VStack(alignment: .leading, spacing: 6) {
+                         Text(L(style.titleKey))
+                             .font(.system(size: 12, weight: .semibold))
+                             .foregroundStyle(.white)
+                         HStack(spacing: 14) {
+                             CardFaceProbe(rank: .ace, suit: .spades, scale: 1.4, style: style)
+                             CardFaceProbe(rank: .king, suit: .hearts, scale: 1.4, style: style)
+                             CardFaceProbe(rank: .seven, suit: .diamonds, scale: 1.4, style: style)
+                             CardFaceProbe(rank: .ten, suit: .clubs, scale: 1.4, style: style)
+                         }
+                     }
+                 }
+             }
+             .padding(18)
+             .background(Color(hex: "#1E5B3A")))
+
         controller.settings.table = "green"
         controller.settings.back = "lattice"
-        emit("settings-ko", SettingsView(controller: controller).frame(width: 540, height: 640))
+        emit("settings-ko", SettingsView(controller: controller).frame(width: 540))
         emit("help-ko", HelpView(controller: controller)
                 .environment(\.snapshotRender, true))
 
@@ -595,8 +615,10 @@ enum SelfTest {
         checkClock()
         checkTimeoutUndo()
         checkCardArt()
+        checkCardFaceBitmap()
         checkCardBackBitmap()
         checkRender()
+        checkResetAllData()
 
         print("")
         if failures.isEmpty {
@@ -642,13 +664,16 @@ enum SelfTest {
         let rank: Rank
         let suit: Suit
         let scale: CGFloat
+        /// 기본은 레터프레스 세로(A안) — 기존 확대·간격 검사의 기준.
+        var style: CardFaceStyle = .letterpress
 
         var body: some View {
             Canvas { context, _ in
                 var ctx = context
                 ctx.scaleBy(x: scale, y: scale)
                 drawCardFace(&ctx, card: Card(id: 0, suit: suit, rank: rank),
-                             rect: CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH))
+                             rect: CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH),
+                             style: style)
             }
             .frame(width: Metrics.cardW * scale, height: Metrics.cardH * scale)
             .background(Color.white)
@@ -786,9 +811,26 @@ enum SelfTest {
             expect(decoded.klondikeDraw == 3 && decoded.spiderSuits == 2,
                    "기존 설정 난이도 유지")
             expect(decoded.soundEnabled, "효과음 기본 켜짐")
+            expect(decoded.face == CardFaceStyle.classic.rawValue,
+                   "기존 설정 카드 앞면 기본 클래식", decoded.face)
         } else {
             expect(false, "기존 설정 디코딩", legacy)
         }
+
+        var faceSettings = AppSettings()
+        faceSettings.face = CardFaceStyle.letterpressHorizontal.rawValue
+        if let data = try? JSONEncoder().encode(faceSettings),
+           let back = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            expect(back.face == CardFaceStyle.letterpressHorizontal.rawValue,
+                   "카드 앞면 설정 저장·복원", back.face)
+        } else {
+            expect(false, "카드 앞면 설정 인코딩")
+        }
+        for style in CardFaceStyle.allCases {
+            expect(L(style.titleKey) != style.titleKey, "카드 앞면 이름 번역 \(style.rawValue)",
+                   L(style.titleKey))
+        }
+        expect(CardFaceStyle(setting: "unknown") == .classic, "알 수 없는 앞면 값은 클래식")
 
         let controller = GameController()
         controller.settings.soundEnabled = false
@@ -3613,6 +3655,239 @@ enum SelfTest {
             }
             expect(stray == 0, "4♦ \(device)x 핍 아래-안쪽 잉크 없음", "잉여 픽셀 \(stray)개")
         }
+
+        // 8) 카드 앞면 스타일 3종 — 클래식·레터프레스 세로(A)·가로(B).
+        for rank in Rank.allCases {
+            for suit in Suit.allCases {
+                _ = ClassicCardFaceGeometryCache.geometry(rank: rank, suit: suit)
+            }
+        }
+        let classicCount = ClassicCardFaceGeometryCache.cachedGeometryCount()
+        expect(classicCount == 52, "클래식 앞면 기하 52장 캐시", "\(classicCount)장")
+        for rank in [Rank.ace, .four, .king] {
+            for suit in Suit.allCases {
+                _ = ClassicCardFaceGeometryCache.geometry(rank: rank, suit: suit)
+            }
+        }
+        expect(ClassicCardFaceGeometryCache.cachedGeometryCount() == classicCount,
+               "클래식 앞면 기하 캐시 재사용", "\(ClassicCardFaceGeometryCache.cachedGeometryCount())장")
+
+        for value in 1...10 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let layout = classicPipLayout(rank: rank, in: cardRectForPips)
+            let rankBox = ClassicCardCornerIndex.rankRect(rank, in: cardRectForPips)
+            let suitBox = ClassicCardCornerIndex.suitRect(in: cardRectForPips)
+            let corners = [rankBox, suitBox,
+                           ClassicCardCornerIndex.mirrored(rankBox, in: cardRectForPips),
+                           ClassicCardCornerIndex.mirrored(suitBox, in: cardRectForPips)]
+            let half = layout.size / 2
+            var minGap = CGFloat.greatestFiniteMagnitude
+            for center in layout.centers {
+                let pip = CGRect(x: center.x - half, y: center.y - half,
+                                 width: layout.size, height: layout.size)
+                for corner in corners { minGap = min(minGap, rectGap(pip, corner)) }
+            }
+            expect(minGap >= ClassicCardCornerIndex.minClearance - 0.001,
+                   "클래식 \(rank.label) 코너 인덱스·핍 여백",
+                   String(format: "최소 %.2fpt", minGap))
+        }
+
+        // 레터프레스 가로(B) 인덱스 — 랭크 폭에 따라 무늬 위치가 달라진다.
+        for value in 1...10 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let layout = pipLayout(rank: rank, in: cardRectForPips, horizontal: true)
+            let rankBox = CardCornerIndexWide.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndexWide.suitRect(rank, in: cardRectForPips)
+            let corners = [rankBox, suitBox,
+                           CardCornerIndexWide.mirrored(rankBox, in: cardRectForPips),
+                           CardCornerIndexWide.mirrored(suitBox, in: cardRectForPips)]
+            let half = layout.size / 2
+            var minGap = CGFloat.greatestFiniteMagnitude
+            for center in layout.centers {
+                let pip = CGRect(x: center.x - half, y: center.y - half,
+                                 width: layout.size, height: layout.size)
+                for corner in corners { minGap = min(minGap, rectGap(pip, corner)) }
+            }
+            expect(minGap >= CardCornerIndexWide.minClearance - 0.001,
+                   "가로 \(rank.label) 코너 인덱스·핍 여백",
+                   String(format: "최소 %.2fpt", minGap))
+        }
+        for value in 1...13 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let rankBox = CardCornerIndexWide.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndexWide.suitRect(rank, in: cardRectForPips)
+            let ok = !rankBox.isEmpty && !suitBox.isEmpty &&
+                rankBox.minX >= -0.001 && suitBox.maxX <= Metrics.cardW + 0.001 &&
+                rankBox.maxY <= CardCornerIndex.stackedStrip + 0.001 &&
+                suitBox.maxY <= CardCornerIndex.stackedStrip + 0.001
+            expect(ok, "가로 \(rank.label) 코너 인덱스 28pt 스트립 안",
+                   String(format: "랭크 %.2f..%.2f · 무늬 %.2f..%.2f (x≤%.2f)",
+                          rankBox.minY, rankBox.maxY, suitBox.minY, suitBox.maxY, suitBox.maxX))
+        }
+
+        // 세 스타일 모두 실제로 그려지며 결과가 서로 달라야 한다(스타일 분기 회귀 방지).
+        var styleSums: [CardFaceStyle: Int] = [:]
+        for style in CardFaceStyle.allCases {
+            let renderer = ImageRenderer(content: CardFaceProbe(rank: .king, suit: .hearts,
+                                                                scale: 1, style: style))
+            guard let image = renderer.cgImage, let px = grayPixels(image) else {
+                expect(false, "\(style.rawValue) K♥ 렌더")
+                continue
+            }
+            let ink = px.data.reduce(0) { $0 + Int($1) }
+            styleSums[style] = ink
+            expect(ink > 0 && ink < px.w * px.h * 255, "\(style.rawValue) K♥ 잉크 있음", "합 \(ink)")
+        }
+        if styleSums.count == CardFaceStyle.allCases.count {
+            let values = CardFaceStyle.allCases.compactMap { styleSums[$0] }
+            expect(Set(values).count == values.count, "앞면 스타일 3종 렌더 구분", "\(values)")
+        }
+    }
+
+    /// 앞면을 미리 구운 비트맵으로 그리는 경로를 확인한다.
+    ///
+    /// 실제 창에서 Canvas가 벡터 앞면 경로를 타일 단위로 래스터화하다가 5♠ 가운데 핍의
+    /// 윗머리가 위로 솟은 막대와 마름모로 바뀌었다. 이제 보드·드래그·애니메이션·미리보기
+    /// 모두 스타일·카드별 `CGImage` 한 장만 그리고, 비트맵은 한 번만 구워 재사용한다.
+    private static func checkResetAllData() {
+        guard let dir = GameController.dataDirectoryOverride else {
+            expect(false, "초기화 검사 폴더 준비")
+            return
+        }
+        let dataFiles = ["settings.json", "stats.json", "save.json", "daily.json",
+                         "achievements.json", "collections.json", "weekly.json",
+                         "season.json", "album.json", "puzzles.json", "climb.json"]
+        let controller = GameController()
+        controller.settings.table = "violet"
+        controller.settings.face = CardFaceStyle.letterpress.rawValue
+        controller.settings.klondikeDraw = 3
+        controller.settings.soundEnabled = false
+        controller.settings.autoMoveEnabled = false
+        var stats = Stats()
+        stats.recordWin(.klondike, options: GameOptions(klondikeDraw: 3, spiderSuits: 1),
+                        score: 500, time: 60)
+        var daily = DailyState()
+        daily.recordDaily(day: "2026-05-01", kind: .klondike, result: result(stars: 2))
+        var collections = CollectionState()
+        collections.record(challengeID: "game.klondike#0", result: result(stars: 3))
+        controller.restoreProgress(stats: stats, daily: daily, collections: collections,
+                                   achievements: AchievementState())
+        controller.startCollectionChallenge(id: "game.spider#2")
+        controller.tapStock()
+        controller.showSettings = true
+        controller.showWin = true
+        controller.saveNow()
+        let corrupt = dir.appendingPathComponent("save.json.corrupt-0001")
+        try? Data("{}".utf8).write(to: corrupt)
+        let existingBefore = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(existingBefore.contains("settings.json") && existingBefore.contains("stats.json")
+               && existingBefore.contains("save.json"),
+               "초기화 전 데이터 파일 존재", "\(existingBefore.count)개")
+
+        controller.resetAllData()
+
+        let existingAfter = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(dataFiles.allSatisfy { !existingAfter.contains($0) },
+               "초기화 후 저장 JSON 모두 삭제", "\(existingAfter.sorted())")
+        expect(existingAfter.allSatisfy { !$0.contains(".corrupt-") },
+               "초기화 후 손상 백업도 삭제", "\(existingAfter.sorted())")
+        expect(controller.settings == AppSettings(), "초기화 후 설정 기본값")
+        expect(controller.settings.soundEnabled && controller.settings.autoMoveEnabled,
+               "초기화 후 소리·자동 이동 기본값")
+        expect(controller.stats.games.isEmpty && controller.totalStars == 0,
+               "초기화 후 전적·별 0")
+        expect(controller.dailyState.daily.isEmpty, "초기화 후 일일 도전 기록 없음")
+        expect(controller.activeChallenge == nil, "초기화 후 도전 연결 해제")
+        expect(controller.kind == .klondike && controller.game.status == .playing
+               && controller.game.moves == 0,
+               "초기화 후 새 클론다이크 판")
+        expect(!controller.showSettings && !controller.showWin && !controller.showLost,
+               "초기화 후 열린 시트·결과 패널 닫힘")
+
+        // 처음 설치처럼: 종료 저장(saveNow)은 새 판의 save.json만 쓰고 설정·전적 파일은 다시 만들지 않는다.
+        controller.saveNow()
+        let existingAfterSave = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(existingAfterSave == ["save.json"], "초기화 직후 저장은 새 판만 기록",
+               "\(existingAfterSave.sorted())")
+        let relaunched = GameController()
+        expect(relaunched.settings == AppSettings() && relaunched.stats.games.isEmpty
+               && relaunched.kind == .klondike && relaunched.game.moves == 0
+               && relaunched.activeChallenge == nil,
+               "초기화 후 재실행도 처음 상태")
+    }
+
+    private static func checkCardFaceBitmap() {
+        let card = Card(id: 0, suit: .spades, rank: .five)
+        let size = Metrics.cardSize
+        let pixelW = Int((size.width * CardFaceImage.rasterScale).rounded())
+        let pixelH = Int((size.height * CardFaceImage.rasterScale).rounded())
+        for style in CardFaceStyle.allCases {
+            guard let image = CardFaceImage.image(style: style, card: card) else {
+                expect(false, "\(style.rawValue) 5♠ 앞면 비트맵")
+                continue
+            }
+            expect(image.width == pixelW && image.height == pixelH,
+                   "\(style.rawValue) 5♠ 앞면 비트맵 3x 크기", "\(image.width)x\(image.height)")
+            let again = CardFaceImage.image(style: style, card: card)
+            expect(again === image, "\(style.rawValue) 5♠ 앞면 비트맵 캐시 재사용")
+            expect(CardFaceImage.cached(style: style, card: card) === image,
+                   "\(style.rawValue) 5♠ 앞면 비트맵 캐시 조회")
+
+            // 5♠ 가운데 핍: 정상 스페이드는 핍 상자 안에서 한 덩어리다.
+            // 깨졌던 모양(위로 솟은 두 막대 + 가운데 마름모)은 상자 안에서 여러 조각으로 갈라진다.
+            if style == .letterpress, let px = grayPixels(image) {
+                let rect = CGRect(origin: .zero, size: size)
+                let layout = pipLayout(rank: .five, in: rect)
+                let center = layout.centers.min {
+                    abs($0.x - rect.midX) + abs($0.y - rect.midY)
+                        < abs($1.x - rect.midX) + abs($1.y - rect.midY)
+                }
+                guard layout.centers.count == 5, let center else {
+                    expect(false, "5♠ 가운데 핍 찾기")
+                    continue
+                }
+                let u = CGFloat(px.w) / size.width
+                let half = layout.size / 2
+                let x0 = max(0, Int(((center.x - half - 0.5) * u).rounded()))
+                let x1 = min(px.w, Int(((center.x + half + 0.5) * u).rounded()))
+                let y0 = max(0, Int(((center.y - half - 0.5) * u).rounded()))
+                let y1 = min(px.h, Int(((center.y + half + 0.5) * u).rounded()))
+                let blobs = darkBlobs(px, x0: x0, y0: y0, x1: x1, y1: y1)
+                expect(blobs.count == 1, "5♠ 가운데 핍 한 덩어리", "덩어리 \(blobs.count)개")
+                // 핍 위쪽(코너 인덱스 스트립 아래)에서 중심 열 양옆의 위 핍 틈새에는 잉크가 없어야 한다.
+                let stripBottom = Int(((CardCornerIndex.stackedStrip + 1) * u).rounded())
+                if y0 > stripBottom {
+                    let gapX0 = max(0, Int((center.x - 1.5) * u))
+                    let gapX1 = min(px.w, Int((center.x + 1.5) * u))
+                    var above = 0
+                    for y in stripBottom..<y0 {
+                        for x in gapX0..<gapX1 where px.data[y * px.w + x] < 100 { above += 1 }
+                    }
+                    expect(above == 0, "5♠ 가운데 핍 위 여분 잉크 없음", "잉여 픽셀 \(above)개")
+                }
+            }
+        }
+
+        // 보물 표시는 같은 카드라도 다른 비트맵으로 굽는다.
+        let plain = CardFaceImage.image(style: .letterpress, card: card)
+        let treasure = CardFaceImage.image(style: .letterpress, card: card, treasure: true)
+        expect(plain != nil && treasure != nil && plain !== treasure,
+               "보물 표시 앞면 비트맵 분리 키")
+
+        // 실제 그리기 경로(`drawCardFace`)가 캐시에 앞면 비트맵을 올리고 그대로 그리는지 확인한다.
+        CardFaceImage.clearCache()
+        let renderer = ImageRenderer(content: CardFaceProbe(rank: .five, suit: .spades, scale: 1))
+        guard let rendered = renderer.cgImage, let px = grayPixels(rendered) else {
+            expect(false, "5♠ 앞면 비트맵 그리기 렌더")
+            return
+        }
+        expect(CardFaceImage.cached(style: .letterpress, card: card) != nil,
+               "drawCardFace가 앞면 비트맵 경로를 쓴다")
+        let blobs = darkBlobs(px, x0: 0, y0: px.h / 6, x1: px.w, y1: px.h * 5 / 6)
+        expect(blobs.count >= 5, "5♠ 비트맵 핍 그리기", "덩어리 \(blobs.count)개")
     }
 
     /// 뒷면을 미리 구운 비트맵으로 그리는 경로를 확인한다.

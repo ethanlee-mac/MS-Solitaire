@@ -8,6 +8,27 @@ import AppKit
 import CoreText
 import MSolitaireKit
 
+enum CardFaceStyle: String, CaseIterable {
+    /// 이전(v0.9.2까지) 클래식 — 흰 바탕·산세리프 13pt·글자 코트. 기본값.
+    case classic
+    /// 레터프레스 A안 — 세로 세리프 인덱스(Georgia Bold 16pt).
+    case letterpress
+    /// 레터프레스 B안 — 가로 세리프 인덱스(Georgia Bold 17pt + 옆 무늬 12.4pt).
+    case letterpressHorizontal
+
+    var titleKey: String {
+        switch self {
+        case .classic: return "face.classic"
+        case .letterpress: return "face.letterpress"
+        case .letterpressHorizontal: return "face.letterpress.horizontal"
+        }
+    }
+
+    init(setting: String) {
+        self = CardFaceStyle(rawValue: setting) ?? .classic
+    }
+}
+
 /// 카드 모서리 인덱스(랭크 글리프 + 작은 무늬)의 기준 좌표와 점유 영역.
 /// 그리기와 핍 배치·자체 검사가 모두 이 값을 쓴다.
 enum CardCornerIndex {
@@ -54,6 +75,47 @@ enum CardCornerIndex {
     }
 
     /// 반대편(오른쪽 아래) 모서리로 180° 뒤집은 사각형.
+    static func mirrored(_ box: CGRect, in rect: CGRect) -> CGRect {
+        CGRect(x: rect.minX + rect.maxX - box.maxX,
+               y: rect.minY + rect.maxY - box.maxY,
+               width: box.width, height: box.height)
+    }
+}
+
+/// 레터프레스 가로 인덱스(B안): 랭크 17pt + 바로 오른쪽 작은 무늬 12.4pt.
+enum CardCornerIndexWide {
+    static let fontSize: CGFloat = 17
+    /// 랭크 글리프의 기준선 왼쪽 시작점.
+    static let rankOrigin = CGPoint(x: 6.2, y: 16.2)
+    static let suitSize: CGFloat = 12.4
+    static let suitCenterY: CGFloat = 10.4
+    /// 랭크 글리프 advance 끝과 작은 무늬 bbox 왼쪽 사이 간격.
+    static let suitGap: CGFloat = 1.7
+    static let minClearance: CGFloat = 3
+
+    /// 무늬의 가로 중심은 랭크 폭에 따라 달라진다(`10`이 가장 넓다).
+    static func suitCenterX(_ rank: Rank) -> CGFloat {
+        CardFaceGeometryCache.wideSuitCenterX(rank)
+    }
+
+    static func rankRect(_ rank: Rank, in rect: CGRect) -> CGRect {
+        let box = CardFaceGeometryCache.wideRankBounds(rank)
+        let sx = rect.width / Metrics.cardW
+        let sy = rect.height / Metrics.cardH
+        return CGRect(x: rect.minX + box.minX * sx, y: rect.minY + box.minY * sy,
+                      width: box.width * sx, height: box.height * sy)
+    }
+
+    static func suitRect(_ rank: Rank, in rect: CGRect) -> CGRect {
+        let sx = rect.width / Metrics.cardW
+        let sy = rect.height / Metrics.cardH
+        let cx = rect.minX + suitCenterX(rank) * sx
+        let cy = rect.minY + suitCenterY * sy
+        let halfW = suitSize * sx / 2
+        let halfH = suitSize * sy / 2
+        return CGRect(x: cx - halfW, y: cy - halfH, width: halfW * 2, height: halfH * 2)
+    }
+
     static func mirrored(_ box: CGRect, in rect: CGRect) -> CGRect {
         CGRect(x: rect.minX + rect.maxX - box.maxX,
                y: rect.minY + rect.maxY - box.maxY,

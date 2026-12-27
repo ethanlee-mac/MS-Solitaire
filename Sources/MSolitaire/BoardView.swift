@@ -402,6 +402,7 @@ struct BoardView: View {
             if moving.contains(spot.card.id) { continue }
             if spot.card.isFaceUp {
                 drawCardFace(&ctx, card: spot.card, rect: spot.rect,
+                             style: CardFaceStyle(setting: controller.settings.face),
                              treasure: treasureHunt?.isTreasure(spot.card) ?? false)
             } else {
                 drawBack(&ctx, rect: spot.rect)
@@ -424,6 +425,7 @@ struct BoardView: View {
                 let rect = base.offsetBy(dx: drag.translation.width,
                                          dy: drag.translation.height)
                 drawCardFace(&ctx, card: card, rect: rect,
+                             style: CardFaceStyle(setting: controller.settings.face),
                              treasure: treasureHunt?.isTreasure(card) ?? false)
             }
         }
@@ -442,13 +444,16 @@ struct BoardView: View {
             let rect = interpolate(item.from, item.to, eased)
             var local = ctx
             let treasure = treasureHunt?.isTreasure(item.card) ?? false
+            let faceStyle = CardFaceStyle(setting: controller.settings.face)
             switch item.kind {
             case .move:
                 if p >= 1 { continue }
-                drawCardFace(&local, card: item.card, rect: rect, treasure: treasure)
+                drawCardFace(&local, card: item.card, rect: rect,
+                             style: faceStyle, treasure: treasure)
             case .remove:
                 local.opacity = 1 - eased
-                drawCardFace(&local, card: item.card, rect: rect, treasure: treasure)
+                drawCardFace(&local, card: item.card, rect: rect,
+                             style: faceStyle, treasure: treasure)
             }
         }
     }

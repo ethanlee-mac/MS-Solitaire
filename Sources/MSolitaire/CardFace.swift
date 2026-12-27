@@ -19,35 +19,45 @@ struct CardFaceGeometry {
     let isAce: Bool
     let isCourt: Bool
     let pips: Path
+    let widePips: Path
     let aceInkRing: Path
     let aceGoldRing: Path
     let aceDiamonds: Path
     let aceSuit: Path
     let courtFaintSuit: Path
     let courtOps: [CourtOp]
+    let wideRankTop: Path
+    let wideRankBottom: Path
+    let wideSuitTop: Path
+    let wideSuitBottom: Path
 }
 
 enum CardFaceGeometryCache {
     private struct Glyph {
         let path: Path
         let bounds: CGRect
+        /// 글리프 진행 폭(세로 인덱스의 오른쪽 무늬 위치 계산에 쓴다).
+        let advance: CGFloat
     }
 
     private final class Storage: @unchecked Sendable {
         let lock = NSLock()
         var geometry: [Int: CardFaceGeometry] = [:]
         var glyphs: [Int: Glyph] = [:]
+        var wideGlyphs: [Int: Glyph] = [:]
     }
 
     private static let storage = Storage()
 
-    /// 랭크 글리프(Georgia Bold 16pt, 기준선 방식)를 CoreText Path로 만든다.
-    private static func makeRankGlyph(_ rank: Rank) -> Glyph {
-        let font: NSFont = NSFont(name: CardCornerIndex.fontName, size: CardCornerIndex.fontSize)
-            ?? NSFont.systemFont(ofSize: CardCornerIndex.fontSize, weight: .bold)
+    /// 랭크 글리프(Georgia Bold, 기준선 방식)를 CoreText Path로 만든다.
+    private static func makeRankGlyph(_ rank: Rank, fontSize: CGFloat,
+                                      origin: CGPoint) -> Glyph {
+        let font: NSFont = NSFont(name: CardCornerIndex.fontName, size: fontSize)
+            ?? NSFont.systemFont(ofSize: fontSize, weight: .bold)
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         let line = CTLineCreateWithAttributedString(
             NSAttributedString(string: rank.label, attributes: attributes))
+        let advance = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
         var path = Path()
         for run in runs {
@@ -61,15 +71,15 @@ enum CardFaceGeometryCache {
                 guard let cgPath = CTFontCreatePathForGlyph(font as CTFont, glyphs[i], nil) else {
                     continue
                 }
-                // CoreText는 y가 위로, 카드는 y가 아래로 증가한다. 기준선을 rankOrigin에 맞춘다.
+                // CoreText는 y가 위로, 카드는 y가 아래로 증가한다. 기준선을 origin에 맞춘다.
                 let transform = CGAffineTransform(
                     a: 1, b: 0, c: 0, d: -1,
-                    tx: CardCornerIndex.rankOrigin.x + positions[i].x,
-                    ty: CardCornerIndex.rankOrigin.y - positions[i].y)
+                    tx: origin.x + positions[i].x,
+                    ty: origin.y - positions[i].y)
                 path.addPath(Path(cgPath), transform: transform)
             }
         }
-        return Glyph(path: path, bounds: path.cgPath.boundingBoxOfPath)
+        return Glyph(path: path, bounds: path.cgPath.boundingBoxOfPath, advance: advance)
     }
 
     static func rankGlyph(_ rank: Rank) -> (path: Path, bounds: CGRect) {
@@ -79,7 +89,8 @@ enum CardFaceGeometryCache {
             return (hit.path, hit.bounds)
         }
         storage.lock.unlock()
-        let glyph = makeRankGlyph(rank)
+        let glyph = makeRankGlyph(rank, fontSize: CardCornerIndex.fontSize,
+                                  origin: CardCornerIndex.rankOrigin)
         storage.lock.lock()
         storage.glyphs[rank.rawValue] = glyph
         storage.lock.unlock()
@@ -90,6 +101,35 @@ enum CardFaceGeometryCache {
         rankGlyph(rank).bounds
     }
 
+    private static func wideGlyph(_ rank: Rank) -> Glyph {
+        storage.lock.lock()
+        if let hit = storage.wideGlyphs[rank.rawValue] {
+            storage.lock.unlock()
+            return hit
+        }
+        storage.lock.unlock()
+        let glyph = makeRankGlyph(rank, fontSize: CardCornerIndexWide.fontSize,
+                                  origin: CardCornerIndexWide.rankOrigin)
+        storage.lock.lock()
+        if let hit = storage.wideGlyphs[rank.rawValue] {
+            storage.lock.unlock()
+            return hit
+        }
+        storage.wideGlyphs[rank.rawValue] = glyph
+        storage.lock.unlock()
+        return glyph
+    }
+
+    static func wideRankBounds(_ rank: Rank) -> CGRect {
+        wideGlyph(rank).bounds
+    }
+
+    static func wideSuitCenterX(_ rank: Rank) -> CGFloat {
+        let glyph = wideGlyph(rank)
+        return CardCornerIndexWide.rankOrigin.x + glyph.advance
+            + CardCornerIndexWide.suitGap + CardCornerIndexWide.suitSize / 2
+    }
+
     private static func build(rank: Rank, suit: Suit, glyph: Glyph) -> CardFaceGeometry {
         let size = CGSize(width: Metrics.cardW, height: Metrics.cardH)
         let rect = CGRect(origin: .zero, size: size)
@@ -98,11 +138,16 @@ enum CardFaceGeometryCache {
                                cy: CardCornerIndex.suitCenter.y,
                                size: CardCornerIndex.suitSize) ?? Path()
         let bottom = CardCornerIndex.bottomTransform
+        let wide = wideGlyph(rank)
+        let wideSuit = suitPath(suit, cx: wideSuitCenterX(rank),
+                                cy: CardCornerIndexWide.suitCenterY,
+                                size: CardCornerIndexWide.suitSize) ?? Path()
 
         let isAce = rank == .ace
         let isCourt = rank.rawValue > 10
 
         var pips = Path()
+        var widePips = Path()
         var aceInkRing = Path(), aceGoldRing = Path(), aceDiamonds = Path(), aceSuit = Path()
         var courtFaintSuit = Path()
         var courtOps: [CourtOp] = []
@@ -137,6 +182,13 @@ enum CardFaceGeometryCache {
                     pips.addPath(pip)
                 }
             }
+            // 가로 인덱스(B)는 2·3·4~6에서 첫 핍을 조금 더 안쪽으로 내려 여백을 지킨다.
+            let wideLayout = pipLayout(rank: rank, in: rect, horizontal: true)
+            for point in wideLayout.centers {
+                if let pip = suitPath(suit, cx: point.x, cy: point.y, size: wideLayout.size) {
+                    widePips.addPath(pip)
+                }
+            }
         }
 
         return CardFaceGeometry(
@@ -148,12 +200,17 @@ enum CardFaceGeometryCache {
             isAce: isAce,
             isCourt: isCourt,
             pips: pips,
+            widePips: widePips,
             aceInkRing: aceInkRing,
             aceGoldRing: aceGoldRing,
             aceDiamonds: aceDiamonds,
             aceSuit: aceSuit,
             courtFaintSuit: courtFaintSuit,
-            courtOps: courtOps)
+            courtOps: courtOps,
+            wideRankTop: wide.path,
+            wideRankBottom: wide.path.applying(bottom),
+            wideSuitTop: wideSuit,
+            wideSuitBottom: wideSuit.applying(bottom))
     }
 
     static func geometry(rank: Rank, suit: Suit) -> CardFaceGeometry {
@@ -166,7 +223,8 @@ enum CardFaceGeometryCache {
         storage.lock.unlock()
 
         let glyph = rankGlyph(rank)
-        let built = build(rank: rank, suit: suit, glyph: Glyph(path: glyph.path, bounds: glyph.bounds))
+        let built = build(rank: rank, suit: suit,
+                          glyph: Glyph(path: glyph.path, bounds: glyph.bounds, advance: 0))
 
         storage.lock.lock()
         if let hit = storage.geometry[key] {
@@ -209,8 +267,8 @@ private func drawCourtOps(_ ops: [CourtOp], in ctx: inout GraphicsContext, ink: 
     }
 }
 
-func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
-                  treasure: Bool = false) {
+func drawLetterpressCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
+                             horizontal: Bool, treasure: Bool = false) {
     let color = card.isRed ? Palette.cardRed : Palette.cardInk
     let geometry = CardFaceGeometryCache.geometry(rank: card.rank, suit: card.suit)
 
@@ -256,16 +314,50 @@ func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
         clipped.fill(courtDiamond(cx: 40, cy: 56, half: 2.5), with: .color(Palette.cardGold))
     } else {
         // 핍은 카드마다 한 Path로 합쳐 한 번만 채운다.
-        g.fill(geometry.pips, with: .color(color))
+        g.fill(horizontal ? geometry.widePips : geometry.pips, with: .color(color))
     }
 
-    // 코너 인덱스: 세로 Georgia Bold + 작은 무늬. 맨 위에 그린다.
-    g.fill(geometry.rankTop, with: .color(color))
-    g.fill(geometry.suitTop, with: .color(color))
-    g.fill(geometry.rankBottom, with: .color(color))
-    g.fill(geometry.suitBottom, with: .color(color))
+    // 코너 인덱스: 맨 위에 그린다. A안은 세로(랭크 위·무늬 아래), B안은 가로(랭크 왼쪽·무늬 오른쪽).
+    if horizontal {
+        g.fill(geometry.wideRankTop, with: .color(color))
+        g.fill(geometry.wideSuitTop, with: .color(color))
+        g.fill(geometry.wideRankBottom, with: .color(color))
+        g.fill(geometry.wideSuitBottom, with: .color(color))
+    } else {
+        g.fill(geometry.rankTop, with: .color(color))
+        g.fill(geometry.suitTop, with: .color(color))
+        g.fill(geometry.rankBottom, with: .color(color))
+        g.fill(geometry.suitBottom, with: .color(color))
+    }
 
     if treasure { drawTreasureMark(&g, rect: standard) }
+}
+
+/// 카드 앞면을 선택한 스타일로 그린다.
+///
+/// 실제 창에서는 Canvas가 벡터 경로를 타일 단위로 래스터화하면서 스페이드 핍의
+/// 일부가 깨졌다. `CardFaceImage`가 미리 구운 비트맵을 한 장 그려 그 경로를 없앤다.
+@MainActor
+func drawCardFace(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
+                  style: CardFaceStyle = .classic, treasure: Bool = false) {
+    if let image = CardFaceImage.image(style: style, card: card, treasure: treasure) {
+        ctx.draw(Image(decorative: image, scale: 1, orientation: .up), in: rect)
+        return
+    }
+    drawCardFaceVector(&ctx, card: card, rect: rect, style: style, treasure: treasure)
+}
+
+/// 벡터 경로로 직접 그리는 앞면(비트맵 생성·자체 검사용).
+func drawCardFaceVector(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
+                        style: CardFaceStyle = .classic, treasure: Bool = false) {
+    switch style {
+    case .classic:
+        drawClassicCardFace(&ctx, card: card, rect: rect, treasure: treasure)
+    case .letterpress:
+        drawLetterpressCardFace(&ctx, card: card, rect: rect, horizontal: false, treasure: treasure)
+    case .letterpressHorizontal:
+        drawLetterpressCardFace(&ctx, card: card, rect: rect, horizontal: true, treasure: treasure)
+    }
 }
 
 /// 오늘의 보물 카드 표시: 금테 + 왼쪽 아래 작은 별.
@@ -298,7 +390,8 @@ func drawTreasureMark(_ ctx: inout GraphicsContext, rect: CGRect) {
 /// - 4~6: 핍 20pt·여백 29×31 → 첫 핍이 (19, 21)에서 시작. 목업은 세로 29지만
 ///   Georgia Bold `4`의 실제 글리프 bbox가 넓어 29면 대각 여백이 2.9pt로 모자란다.
 /// - 7~10: 핍 15/14pt·가로 25·세로 32 → 첫 핍이 (17.5, 25)에서 시작(무늬와 3pt).
-func pipLayout(rank: Rank, in rect: CGRect) -> (centers: [CGPoint], size: CGFloat) {
+func pipLayout(rank: Rank, in rect: CGRect,
+               horizontal: Bool = false) -> (centers: [CGPoint], size: CGFloat) {
     guard rank.rawValue <= 10, let table = pips[rank.rawValue] else { return ([], 0) }
     let size = pipSize[rank.rawValue] ?? 20
     let inset: CGFloat
@@ -309,10 +402,11 @@ func pipLayout(rank: Rank, in rect: CGRect) -> (centers: [CGPoint], size: CGFloa
         insetY = 32
     case 4...6:
         inset = 29
-        insetY = 31
+        insetY = horizontal ? 32 : 31
     default:
         inset = 26
-        insetY = 26
+        // 가로 인덱스(B)의 무늬가 2·3의 위쪽 핍과 bbox로 겹치지 않게 8pt 내린다.
+        insetY = horizontal && (rank.rawValue == 2 || rank.rawValue == 3) ? 34 : 26
     }
     let ax0 = rect.minX + inset, ay0 = rect.minY + insetY
     let ax1 = rect.maxX - inset, ay1 = rect.maxY - insetY
