@@ -154,164 +154,82 @@ enum GoalTuning {
 // MARK: - 카탈로그
 
 enum CollectionCatalog {
-    static let all: [CollectionDef] = build()
+    private struct Snapshot {
+        let all: [CollectionDef]
+        let byID: [String: CollectionDef]
+        let challenges: [String: (collection: CollectionDef,
+                                  challenge: CollectionChallengeDef)]
+    }
+
+    /// ContentBook 세대(로드·전체 초기화)가 바뀔 때만 다시 만든다.
+    private final class Cache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var generation = -1
+        private var snapshot: Snapshot?
+
+        func current() -> Snapshot {
+            lock.lock()
+            defer { lock.unlock() }
+            let gen = ContentBook.shared.generation
+            if let snapshot, generation == gen { return snapshot }
+            let all = CollectionCatalog.build()
+            var byID: [String: CollectionDef] = [:]
+            var challenges: [String: (collection: CollectionDef,
+                                      challenge: CollectionChallengeDef)] = [:]
+            for collection in all {
+                byID[collection.id] = collection
+                for challenge in collection.challenges {
+                    challenges[challenge.id] = (collection, challenge)
+                }
+            }
+            let built = Snapshot(all: all, byID: byID, challenges: challenges)
+            snapshot = built
+            generation = gen
+            return built
+        }
+    }
+
+    private static let cache = Cache()
+
+    static var all: [CollectionDef] { cache.current().all }
 
     static var gameCollections: [CollectionDef] { all.filter { $0.group == .game } }
     static var mixedCollections: [CollectionDef] { all.filter { $0.group == .mixed } }
 
-    private static let index: [String: (CollectionDef, CollectionChallengeDef)] = {
-        var map: [String: (CollectionDef, CollectionChallengeDef)] = [:]
-        for collection in all {
-            for challenge in collection.challenges {
-                map[challenge.id] = (collection, challenge)
-            }
-        }
-        return map
-    }()
-
-    private static let collectionsByID: [String: CollectionDef] = Dictionary(
-        uniqueKeysWithValues: all.map { ($0.id, $0) })
-
     static func collection(id: String) -> CollectionDef? {
-        collectionsByID[id]
+        cache.current().byID[id]
     }
 
     static func challenge(id: String) -> (collection: CollectionDef,
                                           challenge: CollectionChallengeDef)? {
-        guard let entry = index[id] else { return nil }
-        return (entry.0, entry.1)
+        cache.current().challenges[id]
     }
 
     // MARK: 생성
 
-    /// 감사(`--audit-collections`)에서 승리가 확인된 시드. 비어 있으면 기본 해시 시드를 쓴다.
-    private static let verifiedSeeds: [String: UInt64] = [
-        "game.klondike#0": 6535464107062365105,
-        "game.klondike#1": 6535465206573993315,
-        "game.klondike#2": 6535466306085621527,
-        "game.klondike#3": 6535467405597249737,
-        "game.klondike#4": 6535468505108877950,
-        "game.klondike#5": 6535469604620506162,
-        "game.klondike#6": 6535470704132134371,
-        "game.klondike#7": 6535471803643762582,
-        "game.spider#0": 331836950200639744,
-        "game.spider#1": 331838049712267955,
-        "game.spider#2": 331839149223896169,
-        "game.spider#3": 331840248735524377,
-        "game.spider#4": 331841348247152588,
-        "game.spider#5": 331842447758780800,
-        "game.spider#6": 331843547270409010,
-        "game.spider#7": 331844646782037221,
-        "game.freeCell#0": 3995941177287178031,
-        "game.freeCell#1": 3995940077775549820,
-        "game.freeCell#2": 3995943376310434453,
-        "game.freeCell#3": 3995942276798806242,
-        "game.freeCell#4": 3995936779240665188,
-        "game.freeCell#5": 3995935679729036976,
-        "game.freeCell#6": 3995938978263921609,
-        "game.freeCell#7": 3995937878752293398,
-        "game.pyramid#0": 1733465092872656137,
-        "game.pyramid#1": 1733463993361027924,
-        "game.pyramid#2": 1733467291895912558,
-        "game.pyramid#3": 1733466192384284347,
-        "game.pyramid#4": 1733460694826143291,
-        "game.pyramid#5": 1733459595314515081,
-        "game.pyramid#6": 1733462893849399713,
-        "game.pyramid#7": 1733461794337771502,
-        "game.triPeaks#0": 3933090214322102530,
-        "game.triPeaks#1": 3933091313833730741,
-        "game.triPeaks#2": 3933088015298846110,
-        "game.triPeaks#3": 3933089114810474319,
-        "game.triPeaks#4": 3933085816275589687,
-        "game.triPeaks#5": 3933086915787217897,
-        "game.triPeaks#6": 3933083617252333264,
-        "game.triPeaks#7": 3933084716763961475,
-        "mixed.classic#0": 14695019582411546980,
-        "mixed.classic#1": 14695020681923175191,
-        "mixed.classic#2": 14695021781434803402,
-        "mixed.classic#3": 14695022880946431618,
-        "mixed.classic#4": 14695015184365034138,
-        "mixed.easy#0": 740841959043357188,
-        "mixed.easy#1": 740843058554985398,
-        "mixed.easy#2": 740839760020100766,
-        "mixed.easy#3": 740840859531728975,
-        "mixed.easy#4": 740837560996844347,
-        "mixed.anniversary31#0": 2553760268577351010,
-        "mixed.anniversary31#1": 2553761368088979223,
-        "mixed.anniversary31#2": 2553758069554094589,
-        "mixed.anniversary31#3": 2553759169065722801,
-        "mixed.anniversary31#4": 2553755870530838167,
-        "mixed.retro#0": 8074933949412076148,
-        "mixed.retro#1": 8074935048923704360,
-        "mixed.retro#2": 8074936148435332570,
-        "mixed.retro#3": 8074937247946960783,
-        "mixed.retro#4": 8074929551365563304,
-        "mixed.dark#0": 11936194944512074026,
-        "mixed.dark#1": 11936196044023702245,
-        "mixed.dark#2": 11936197143535330449,
-        "mixed.dark#3": 11936198243046958657,
-        "mixed.dark#4": 11936199342558586873,
-        "mixed.autumn#0": 5365209570801805575,
-        "mixed.autumn#1": 5365210670313433788,
-        "mixed.autumn#2": 5365207371778549153,
-        "mixed.autumn#3": 5365208471290177363,
-        "mixed.autumn#4": 5365213968848318419,
-        "mixed.worldTour#0": 16748044349662507131,
-        "mixed.worldTour#1": 16748045449174135347,
-        "mixed.worldTour#2": 16748042150639250711,
-        "mixed.worldTour#3": 16748043250150878919,
-        "mixed.worldTour#4": 16748039951615994286,
-        "mixed.xbox20#0": 9226559897943797799,
-        "mixed.xbox20#1": 9226558798432169590,
-        "mixed.xbox20#2": 9226562096967054221,
-        "mixed.xbox20#3": 9226560997455426012,
-        "mixed.xbox20#4": 9226555499897284956,
-        "mixed.dawn#0": 5123294164223073102,
-        "mixed.dawn#1": 5123295263734701313,
-        "mixed.dawn#2": 5123291965199816680,
-        "mixed.dawn#3": 5123293064711444891,
-        "mixed.dawn#4": 5123298562269585948,
-        "mixed.garden#0": 4621225911173273045,
-        "mixed.garden#1": 4621224811661644834,
-        "mixed.garden#2": 4621223712150016625,
-        "mixed.garden#3": 4621222612638388412,
-        "mixed.garden#4": 4621221513126760201,
-        "mixed.cafe#0": 18269269226084039553,
-        "mixed.cafe#1": 18269268126572411342,
-        "mixed.cafe#2": 18269267027060783131,
-        "mixed.cafe#3": 18269265927549154922,
-        "mixed.cafe#4": 18269273624130552397,
-        "mixed.jazz#0": 11311688218451561649,
-        "mixed.jazz#1": 11311687118939933438,
-        "mixed.jazz#2": 11311686019428305227,
-        "mixed.jazz#3": 11311684919916677016,
-        "mixed.jazz#4": 11311692616498074493,
-        "mixed.winter#0": 3308012699931176645,
-        "mixed.winter#1": 3308011600419548434,
-        "mixed.winter#2": 3308010500907920223,
-        "mixed.winter#3": 3308009401396292012,
-        "mixed.winter#4": 3308008301884663803,
-        "mixed.campfire#0": 6908752095315541757,
-        "mixed.campfire#1": 6908750995803913546,
-        "mixed.campfire#2": 6908749896292285338,
-        "mixed.campfire#3": 6908748796780657124,
-        "mixed.campfire#4": 6908747697269028913,
-        "mixed.cosmos#0": 17374354718413231973,
-        "mixed.cosmos#1": 17374355817924860179,
-        "mixed.cosmos#2": 17374356917436488390,
-        "mixed.cosmos#3": 17374358016948116602,
-        "mixed.cosmos#4": 17374359116459744812,
-        "mixed.celebration#0": 8372229465755893178,
-        "mixed.celebration#1": 8372230565267521387,
-        "mixed.celebration#2": 8372231664779149598,
-        "mixed.celebration#3": 8372232764290777809,
-        "mixed.celebration#4": 8372233863802406020,
-    ]
+    /// `game.<kind>#index` 감사 기준으로 쓰인 검증 시드.
+    /// 퍼즐의 par 표·감사 도구가 같은 판을 가리키게 한다.
+    static func auditedSeed(kind: GameKind, index: Int) -> UInt64 {
+        let opts = options(kind: kind, index: index)
+        let pool = VerifiedSeeds.pool(kind: kind, options: opts)
+        guard !pool.isEmpty else {
+            return VerifiedSeeds.seed(kind: kind, options: opts, index: UInt64(index))
+        }
+        let slot: Int
+        switch kind {
+        case .klondike:
+            slot = index / 2
+        case .spider:
+            let cycle = index / 3
+            let step = index % 3
+            slot = step == 0 ? cycle : cycle * 2 + (step - 1)
+        case .freeCell, .pyramid, .triPeaks, .yukon:
+            slot = index
+        }
+        return pool[slot % pool.count]
+    }
 
-    /// 저장된 도전 id에 감사 확인 시드가 있는지.
-    static func hasVerifiedSeed(_ id: String) -> Bool { verifiedSeeds[id] != nil }
-
-    private struct GameSpec {
+    struct GameSpec {
         let id: String
         let kind: GameKind
         let accent: String
@@ -353,21 +271,34 @@ enum CollectionCatalog {
         MixedSpec(id: "mixed.celebration", accent: "#C23B72", symbol: "gift.fill", unlock: 15, tier: 3),
     ]
 
+    /// 저장된 도전 id가 검증 시드 풀의 판을 쓰는지.
+    static func hasVerifiedSeed(_ id: String) -> Bool {
+        guard let challenge = challenge(id: id)?.challenge else { return false }
+        return VerifiedSeeds.pool(kind: challenge.kind,
+                                  options: challenge.options).contains(challenge.seed)
+    }
+
     private static func build() -> [CollectionDef] {
-        gameSpecs.map { spec in
+        ContentBook.shared.transaction {
+            gameSpecs.map { spec in
             let challenges = (0..<8).map { index -> CollectionChallengeDef in
                 let tier = index / 3
                 let id = "\(spec.id)#\(index)"
-                let originalSeed = DailyClock.seed("collection|\(spec.id)|\(index)")
-                let seed = verifiedSeeds[id] ?? originalSeed
+                let options = options(kind: spec.kind, index: index)
+                let base = ContentBook.shared.seed("collection|\(id)")
+                let seed = ContentBook.pickVerified(ContentBook.derive(base, salt: 1),
+                                                    kind: spec.kind, options: options)
+                let goals = GoalTuning.make(kind: spec.kind,
+                                            seed: ContentBook.derive(base, salt: 2),
+                                            tier: tier)
                 return CollectionChallengeDef(
                     id: id,
                     collectionID: spec.id,
                     index: index,
                     kind: spec.kind,
                     seed: seed,
-                    options: options(kind: spec.kind, index: index),
-                    goals: GoalTuning.make(kind: spec.kind, seed: originalSeed, tier: tier),
+                    options: options,
+                    goals: goals,
                     tier: tier)
             }
             return CollectionDef(id: spec.id,
@@ -378,22 +309,27 @@ enum CollectionCatalog {
                                  symbol: spec.symbol,
                                  unlockLevel: 1,
                                  challenges: challenges)
-        } + mixedSpecs.map { spec in
-            let offset = Int(DailyClock.seed("mix|\(spec.id)") % 5)
+            } + mixedSpecs.map { spec in
+            let offset = ContentBook.shared.pick("mix|\(spec.id)", count: 5)
             let challenges = (0..<5).map { index -> CollectionChallengeDef in
                 let kind = GameKind.allCases[(offset + index) % GameKind.allCases.count]
                 let tier = min(3, spec.tier + (index >= 3 ? 1 : 0))
                 let id = "\(spec.id)#\(index)"
-                let originalSeed = DailyClock.seed("collection|\(spec.id)|\(index)")
-                let seed = verifiedSeeds[id] ?? originalSeed
+                let options = options(kind: kind, index: index)
+                let base = ContentBook.shared.seed("collection|\(id)")
+                let seed = ContentBook.pickVerified(ContentBook.derive(base, salt: 1),
+                                                    kind: kind, options: options)
+                let goals = GoalTuning.make(kind: kind,
+                                            seed: ContentBook.derive(base, salt: 2),
+                                            tier: tier)
                 return CollectionChallengeDef(
                     id: id,
                     collectionID: spec.id,
                     index: index,
                     kind: kind,
                     seed: seed,
-                    options: options(kind: kind, index: index),
-                    goals: GoalTuning.make(kind: kind, seed: originalSeed, tier: tier),
+                    options: options,
+                    goals: goals,
                     tier: tier)
             }
             return CollectionDef(id: spec.id,
@@ -402,12 +338,13 @@ enum CollectionCatalog {
                                  subtitleKey: "collection.\(spec.id).sub",
                                  accentHex: spec.accent,
                                  symbol: spec.symbol,
-                                 unlockLevel: spec.unlock,
-                                 challenges: challenges)
+                             unlockLevel: spec.unlock,
+                             challenges: challenges)
+            }
         }
     }
 
-    private static func options(kind: GameKind, index: Int) -> GameOptions {
+    static func options(kind: GameKind, index: Int) -> GameOptions {
         switch kind {
         case .klondike:
             return GameOptions(klondikeDraw: index % 2 == 0 ? 1 : 3, spiderSuits: 1)

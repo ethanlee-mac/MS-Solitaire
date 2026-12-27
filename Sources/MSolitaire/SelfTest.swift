@@ -567,6 +567,7 @@ enum SelfTest {
             try? FileManager.default.removeItem(atPath: temp)
         }
 
+        installDeterministicContentGenerator()
         print("MS-Solitaire — 자체 검사 시작")
         checkLocalization()
         checkSettings()
@@ -619,6 +620,7 @@ enum SelfTest {
         checkCardBackBitmap()
         checkRender()
         checkResetAllData()
+        checkContentBook()
 
         print("")
         if failures.isEmpty {
@@ -631,6 +633,19 @@ enum SelfTest {
     }
 
     // MARK: 도우미
+
+    /// 자체 검사는 결정적 의사 난수로 콘텐츠 시드를 만들어 실행마다 같은 결과를 낸다.
+    /// 실제 앱은 `ContentBook.generator` 기본값(시스템 난수)을 그대로 쓴다.
+    private static func installDeterministicContentGenerator() {
+        var state: UInt64 = 0x5EED_2026_0C0F_FFEE
+        ContentBook.shared.generator = {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
 
     private static func expect(_ condition: Bool, _ name: String, _ detail: String = "") {
         if condition {
@@ -1649,13 +1664,11 @@ enum SelfTest {
         var goalCountOK = true
         var rulesLocalized = true
         var eventTiersOK = true
-        for offset in 0..<10 {
+        for offset in 0..<60 {
             let day = DailyClock.offset("2026-04-01", by: offset)
             let event = DailyEvent.make(day: day)
-            if offset < 7 {
-                kinds.insert(event.kind)
-                titles.insert(event.titleKey)
-            }
+            kinds.insert(event.kind)
+            titles.insert(event.titleKey)
             if event.kind == .klondike { draws.insert(event.options.klondikeDraw) }
             if event.kind == .spider { suits.insert(event.options.spiderSuits) }
             goalCountOK = goalCountOK && event.goals.count == 3
@@ -1664,9 +1677,10 @@ enum SelfTest {
                 && L(event.ruleKey) != event.ruleKey
                 && L(event.titleKey) != event.titleKey
         }
-        expect(kinds.count == 6, "7일간 이벤트 게임 순환", "\(kinds.count)")
-        expect(titles.count == 6, "이벤트 제목 순환")
-        expect(draws == [1, 3], "이벤트 클론다이크 1/3장 순환", "\(draws)")
+        expect(kinds.count == GameKind.allCases.count, "날짜마다 이벤트 게임 무작위",
+               "\(kinds.count)종")
+        expect(titles.count == 6, "날짜마다 이벤트 제목 무작위", "\(titles.count)종")
+        expect(draws == [1, 3], "이벤트 클론다이크 1/3장 모두 등장", "\(draws)")
         expect(!suits.isEmpty && suits.isSubset(of: [1, 2, 4]),
                "이벤트 스파이더 무늬", "\(suits)")
         expect(goalCountOK, "이벤트 목표 3개")
@@ -3037,16 +3051,12 @@ enum SelfTest {
             let slot = puzzle.number - 1
             let index = PuzzleCatalog.seedIndex(kind: puzzle.kind, slot: slot,
                                                 weekStart: weekStart)
-            if let verified = CollectionCatalog.challenge(
-                id: "game.\(puzzle.kind.rawValue)#\(index)") {
-                expect(verified.challenge.seed == puzzle.seed,
-                       "퍼즐은 검증된 시드 사용", puzzle.id)
-            } else {
-                expect(puzzle.kind == .yukon
-                       && puzzle.seed == VerifiedSeeds.seed(
-                           kind: puzzle.kind, options: .standard, index: UInt64(index)),
-                       "퍼즐 검증 시드 fallback", puzzle.id)
-            }
+            expect(puzzle.seed == CollectionCatalog.auditedSeed(kind: puzzle.kind,
+                                                               index: index),
+                   "퍼즐은 감사 검증 시드 사용", puzzle.id)
+            expect(puzzle.options == CollectionCatalog.options(kind: puzzle.kind,
+                                                               index: index),
+                   "퍼즐 옵션 일치", puzzle.id)
         }
         let nextWeek = DailyClock.offset(weekStart, by: 7)
         let rotated = PuzzleCatalog.all(weekStart: nextWeek)
@@ -3777,12 +3787,14 @@ enum SelfTest {
         controller.showSettings = true
         controller.showWin = true
         controller.saveNow()
+        let beforeContent = ContentBook.shared.snapshot()
+        let beforeChallengeSeed = CollectionCatalog.challenge(id: "game.spider#2")?.challenge.seed
         let corrupt = dir.appendingPathComponent("save.json.corrupt-0001")
         try? Data("{}".utf8).write(to: corrupt)
-        let existingBefore = Set(((try? FileManager.default.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        let existingBefore = Set((try! FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)).map(\.lastPathComponent))
         expect(existingBefore.contains("settings.json") && existingBefore.contains("stats.json")
-               && existingBefore.contains("save.json"),
+               && existingBefore.contains("save.json") && existingBefore.contains("content.json"),
                "초기화 전 데이터 파일 존재", "\(existingBefore.count)개")
 
         controller.resetAllData()
@@ -3790,9 +3802,29 @@ enum SelfTest {
         let existingAfter = Set(((try? FileManager.default.contentsOfDirectory(
             at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
         expect(dataFiles.allSatisfy { !existingAfter.contains($0) },
-               "초기화 후 저장 JSON 모두 삭제", "\(existingAfter.sorted())")
+               "초기화 후 기록 JSON 모두 삭제", "\(existingAfter.sorted())")
         expect(existingAfter.allSatisfy { !$0.contains(".corrupt-") },
                "초기화 후 손상 백업도 삭제", "\(existingAfter.sorted())")
+        expect(existingAfter.contains("content.json"),
+               "초기화 직후 새 콘텐츠 저장", "\(existingAfter.sorted())")
+        let afterContent = ContentBook.shared.snapshot()
+        expect(afterContent != beforeContent && !afterContent.isEmpty,
+               "초기화 후 콘텐츠 시드 전부 새로 생성")
+        expect(afterContent.keys.contains("daily|\(controller.today)|klondike")
+               && afterContent.keys.contains("event|\(controller.today)")
+               && afterContent.keys.contains("weekly|\(controller.currentWeekStart)")
+               && afterContent.keys.contains("album-order")
+               && afterContent.keys.contains("climb|daily|\(controller.today)"),
+               "초기화 직후 오늘·이번 주 콘텐츠 키 생성")
+        if let data = try? Data(contentsOf: dir.appendingPathComponent("content.json")),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk == afterContent, "content.json에 새 시드 기록")
+        } else {
+            expect(false, "content.json 읽기")
+        }
+        let afterChallengeSeed = CollectionCatalog.challenge(id: "game.spider#2")?.challenge.seed
+        expect(afterChallengeSeed != nil && afterChallengeSeed != beforeChallengeSeed,
+               "초기화 후 컬렉션 시드도 새 랜덤")
         expect(controller.settings == AppSettings(), "초기화 후 설정 기본값")
         expect(controller.settings.soundEnabled && controller.settings.autoMoveEnabled,
                "초기화 후 소리·자동 이동 기본값")
@@ -3810,13 +3842,103 @@ enum SelfTest {
         controller.saveNow()
         let existingAfterSave = Set(((try? FileManager.default.contentsOfDirectory(
             at: dir, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
-        expect(existingAfterSave == ["save.json"], "초기화 직후 저장은 새 판만 기록",
+        expect(existingAfterSave == ["content.json", "save.json"],
+               "초기화 직후 저장은 콘텐츠·새 판만 기록",
                "\(existingAfterSave.sorted())")
         let relaunched = GameController()
         expect(relaunched.settings == AppSettings() && relaunched.stats.games.isEmpty
                && relaunched.kind == .klondike && relaunched.game.moves == 0
                && relaunched.activeChallenge == nil,
                "초기화 후 재실행도 처음 상태")
+        expect(ContentBook.shared.snapshot() == afterContent,
+               "초기화 후 재실행해도 새 콘텐츠 유지")
+    }
+
+    /// 랜덤 콘텐츠 원장: 재실행(파일 재로드) 불변, 초기화 시 변경, 손상 격리.
+    private static func checkContentBook() {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()
+            + "ms-solitaire-content-\(UUID().uuidString)", isDirectory: true)
+        let dirA = root.appendingPathComponent("a", isDirectory: true)
+        let dirB = root.appendingPathComponent("b", isDirectory: true)
+        let dirC = root.appendingPathComponent("c", isDirectory: true)
+        for dir in [dirA, dirB, dirC] {
+            try? FileManager.default.createDirectory(at: dir,
+                                                     withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let book = ContentBook.shared
+        let urlA = dirA.appendingPathComponent("content.json")
+        let urlB = dirB.appendingPathComponent("content.json")
+        let urlC = dirC.appendingPathComponent("content.json")
+
+        let genBefore = book.generation
+        expect(book.bind(to: urlA) == nil, "콘텐츠 원장 빈 폴더 연결")
+        expect(book.generation == genBefore + 1 && book.seedCount == 0,
+               "콘텐츠 원장 빈 상태로 시작")
+
+        let day = "2026-07-01"
+        let week = WeekClock.start(day: day)
+        let daily = DailyChallenge.make(day: day, kind: .klondike)
+        let event = DailyEvent.make(day: day)
+        let treasure = TreasureHunt.make(day: day, kind: .klondike, options: .standard)
+        let mission = MissionPlan.make(day: day)
+        let twist = DailyTwist.make(day: day)
+        let albums = AlbumCatalog.order.map(\.id)
+        let collections = CollectionCatalog.all.flatMap(\.challenges).map(\.seed)
+        let weekly = WeeklyPlan.make(weekStart: week)
+        let puzzles = PuzzleCatalog.all(weekStart: week).map(\.seed)
+        let climb = ClimbPlan.dailySeed(day: day)
+        let snapshot = book.snapshot()
+
+        expect(snapshot.keys.contains("daily|\(day)|klondike")
+               && snapshot.keys.contains("event|\(day)")
+               && snapshot.keys.contains("treasure|\(day)|klondike|all")
+               && snapshot.keys.contains("mission|\(day)")
+               && snapshot.keys.contains("twist|\(day)")
+               && snapshot.keys.contains("album-order")
+               && snapshot.keys.contains("collection|game.klondike#0")
+               && snapshot.keys.contains("mix|mixed.classic")
+               && snapshot.keys.contains("weekly|\(week)")
+               && snapshot.keys.contains("puzzle|\(week)|klondike|0")
+               && snapshot.keys.contains("climb|daily|\(day)"),
+               "콘텐츠 키가 모두 원장에 기록")
+        expect(book.bind(to: urlA) == nil && book.snapshot() == snapshot,
+               "같은 폴더 재연결은 메모리 원장 유지")
+        if let data = try? Data(contentsOf: urlA),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk == snapshot, "content.json 자동 저장")
+        } else {
+            expect(false, "content.json 읽기")
+        }
+
+        // 다른 폴더로 갔다가 다시 열면 디스크의 content.json을 읽어 같은 판이 된다.
+        expect(book.bind(to: urlB) == nil && book.seedCount == 0,
+               "다른 폴더는 빈 원장")
+        expect(book.bind(to: urlA) == nil && book.snapshot() == snapshot,
+               "재실행: content.json에서 같은 시드 복원")
+        expect(DailyChallenge.make(day: day, kind: .klondike).seed == daily.seed
+               && DailyEvent.make(day: day).seed == event.seed
+               && TreasureHunt.make(day: day, kind: .klondike, options: .standard) == treasure
+               && MissionPlan.make(day: day) == mission
+               && DailyTwist.make(day: day) == twist
+               && AlbumCatalog.order.map(\.id) == albums
+               && CollectionCatalog.all.flatMap(\.challenges).map(\.seed) == collections
+               && WeeklyPlan.make(weekStart: week) == weekly
+               && PuzzleCatalog.all(weekStart: week).map(\.seed) == puzzles
+               && ClimbPlan.dailySeed(day: day) == climb,
+               "재실행 후 모든 콘텐츠 불변")
+
+        // 손상된 content.json은 덮어쓰지 않고 백업으로 옮긴 뒤 빈 원장으로 시작한다.
+        try? Data("not json".utf8).write(to: urlC)
+        let note = book.bind(to: urlC)
+        expect(note?.contains("quarantine") == true && book.seedCount == 0,
+               "손상 content.json 격리", note ?? "nil")
+        let namesC = Set(((try? FileManager.default.contentsOfDirectory(
+            at: dirC, includingPropertiesForKeys: nil)) ?? []).map(\.lastPathComponent))
+        expect(!namesC.contains("content.json")
+               && namesC.contains { $0.hasPrefix("content.json.corrupt-") },
+               "손상 content.json 원본 보존", "\(namesC.sorted())")
     }
 
     private static func checkCardFaceBitmap() {

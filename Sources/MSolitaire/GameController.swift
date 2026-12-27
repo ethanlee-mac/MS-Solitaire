@@ -362,6 +362,7 @@ final class GameController: ObservableObject {
     private var savedClimbSnapshot: ClimbState?
     /// 같은 주차의 퍼즐 목록을 다시 만들지 않도록 캐시한다.
     private var puzzleCacheWeek: String?
+    private var puzzleCacheGeneration = -1
     private var puzzleCacheAll: [PuzzleDef] = []
     private var puzzleCacheByKind: [GameKind: [PuzzleDef]] = [:]
     private var messageToken = UUID()
@@ -397,6 +398,7 @@ final class GameController: ObservableObject {
     private static var albumURL: URL { supportURL.appendingPathComponent("album.json") }
     private static var puzzlesURL: URL { supportURL.appendingPathComponent("puzzles.json") }
     private static var climbURL: URL { supportURL.appendingPathComponent("climb.json") }
+    private static var contentURL: URL { supportURL.appendingPathComponent("content.json") }
     private static var logURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Logs/MS-Solitaire.log")
@@ -405,6 +407,9 @@ final class GameController: ObservableObject {
     // MARK: 초기화
 
     init() {
+        if let note = ContentBook.shared.bind(to: Self.contentURL) {
+            Self.log(note)
+        }
         let loadedSettings = Self.load(AppSettings.self, from: Self.settingsURL) ?? AppSettings()
         let loadedStats = Self.load(Stats.self, from: Self.statsURL) ?? Stats()
         let loadedDaily = Self.load(DailyState.self, from: Self.dailyURL) ?? DailyState()
@@ -608,12 +613,14 @@ final class GameController: ObservableObject {
         save()
     }
 
-    /// 이번 주차 퍼즐 목록. 주차가 바뀔 때만 다시 만든다.
+    /// 이번 주차 퍼즐 목록. 주차나 콘텐츠 원장 세대가 바뀔 때만 다시 만든다.
     private func refreshPuzzleCacheIfNeeded() {
         let week = currentWeekStart
-        guard puzzleCacheWeek != week else { return }
+        let generation = ContentBook.shared.generation
+        guard puzzleCacheWeek != week || puzzleCacheGeneration != generation else { return }
         let all = PuzzleCatalog.all(weekStart: week)
         puzzleCacheWeek = week
+        puzzleCacheGeneration = generation
         puzzleCacheAll = all
         puzzleCacheByKind = Dictionary(grouping: all, by: \.kind)
     }
@@ -643,6 +650,7 @@ final class GameController: ObservableObject {
                                              to: Self.settingsURL)
         savedStatsSnapshot = Self.persist(stats, saved: savedStatsSnapshot,
                                           to: Self.statsURL)
+        _ = ContentBook.shared.flush(to: Self.contentURL)
     }
 
     private func saveChallenges() {
@@ -664,6 +672,7 @@ final class GameController: ObservableObject {
                                            to: Self.puzzlesURL)
         savedClimbSnapshot = Self.persist(climbState, saved: savedClimbSnapshot,
                                           to: Self.climbURL)
+        _ = ContentBook.shared.flush(to: Self.contentURL)
     }
 
     private func settingsChanged(from old: AppSettings) {
@@ -863,8 +872,15 @@ final class GameController: ObservableObject {
         achievementToastID = nil
         treasureCacheKey = nil
         treasureCache = nil
+        puzzleCacheWeek = nil
+        puzzleCacheGeneration = -1
+        puzzleCacheAll = []
+        puzzleCacheByKind = [:]
         clearActionState()
         Self.removeAllDataFiles()
+        // 원장을 비우고 오늘·이번 주 콘텐츠를 0부터 새 랜덤 시드로 다시 만들어 저장한다.
+        ContentBook.shared.reset()
+        Self.prewarmContent(today: today, weekStart: currentWeekStart)
         // 처음 설치한 컨트롤러처럼: 디스크에는 파일이 없고 메모리 스냅숏은 비어 있다.
         savedSettingsSnapshot = settings
         savedStatsSnapshot = stats
@@ -890,10 +906,36 @@ final class GameController: ObservableObject {
         bump()
     }
 
+    /// 초기화 직후 오늘·이번 주의 모든 콘텐츠 키를 새 랜덤 시드로 생성한다.
+    /// 한 트랜잭션으로 묶어 `content.json`을 마지막에 한 번만 쓴다.
+    private static func prewarmContent(today: String, weekStart: String) {
+        ContentBook.shared.transaction {
+            for kind in GameKind.allCases {
+                _ = DailyChallenge.make(day: today, kind: kind)
+                _ = TreasureHunt.make(day: today, kind: kind,
+                                      options: kind.defaultOptions)
+            }
+            for suits in [1, 2, 4] {
+                _ = TreasureHunt.make(
+                    day: today, kind: .spider,
+                    options: GameOptions(klondikeDraw: 1, spiderSuits: suits))
+            }
+            _ = DailyEvent.make(day: today)
+            _ = MissionPlan.make(day: today)
+            _ = DailyTwist.make(day: today)
+            _ = CollectionCatalog.all
+            _ = AlbumCatalog.order
+            _ = WeeklyPlan.make(weekStart: weekStart)
+            _ = PuzzleCatalog.all(weekStart: weekStart)
+            _ = ClimbPlan.dailySeed(day: today)
+        }
+    }
+
     /// 앱 전용 데이터 폴더의 저장 JSON과 손상 백업을 지운다.
     private static func removeAllDataFiles() {
         let urls = [settingsURL, statsURL, saveURL, dailyURL, achievementsURL,
-                    collectionsURL, weeklyURL, seasonURL, albumURL, puzzlesURL, climbURL]
+                    collectionsURL, weeklyURL, seasonURL, albumURL, puzzlesURL,
+                    climbURL, contentURL]
         let names = urls.map(\.lastPathComponent)
         let manager = FileManager.default
         for url in urls {
