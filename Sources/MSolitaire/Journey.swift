@@ -1,7 +1,7 @@
 // Journey.swift — 주간 원정대·시즌 트랙·카드 앨범·퍼즐 랩·게임별 랭크.
 //
-// 모든 판은 날짜/주/퍼즐 id 시드로 고정한다. 주간 단계와 퍼즐은 컬렉션에서
-// 승리가 검증된 시드를 그대로 쓰므로 "풀 수 없는 판"이 나오지 않는다.
+// 주간·앨범·퍼즐은 `ContentBook`에서 처음 만든 주/슬롯의 랜덤 시드를 저장한다.
+// 한 번 만든 주간 계획·앨범 순서·퍼즐은 초기화 전까지 바뀌지 않는다.
 
 import Foundation
 import MSolitaireKit
@@ -87,25 +87,24 @@ struct WeeklyPlan: Equatable, Sendable {
     }
 
     static func make(weekStart: String) -> WeeklyPlan {
-        let ordinal = DailyClock.dayOrdinal(weekStart) / 7
-        let pool = GameKind.core
-        let offset = ((ordinal % pool.count) + pool.count) % pool.count
-        let order = (0..<pool.count).map {
-            pool[(offset + $0) % pool.count]
-        }
+        let base = ContentBook.shared.seed("weekly|\(weekStart)")
+        var order = GameKind.core
+        var rng = SeededRandom(seed: ContentBook.derive(base, salt: 1))
+        order.shuffle(using: &rng)
 
         let stages = order.enumerated().map { index, kind -> WeeklyStage in
-            let pick = Int(DailyClock.seed("weekly|\(weekStart)|\(index)")
-                           % 8)
+            let pick = Int(ContentBook.derive(base, salt: UInt64(10 + index)) % 8)
             let verified = CollectionCatalog.challenge(
                 id: "game.\(kind.rawValue)#\(pick)")?.challenge
             let seed = verified?.seed
-                ?? DailyClock.seed("weekly-seed|\(weekStart)|\(index)")
+                ?? ContentBook.pickVerified(
+                    ContentBook.derive(base, salt: UInt64(20 + index)),
+                    kind: kind, options: .standard)
             let options = verified?.options ?? .standard
             let tier = min(3, (index + 1) / 2 + (index == stageCount - 1 ? 1 : 0))
             let goals = GoalTuning.make(
                 kind: kind,
-                seed: DailyClock.seed("weekly-goal|\(weekStart)|\(index)"),
+                seed: ContentBook.derive(base, salt: UInt64(30 + index)),
                 tier: tier)
             return WeeklyStage(index: index, kind: kind, seed: seed,
                                options: options, goals: goals, tier: tier)
@@ -339,15 +338,31 @@ enum AlbumCatalog {
     static let total = 52
     static let perSuit = 13
 
-    /// 승리할 때마다 앞에서부터 한 장씩 채운다. 순서는 고정이다.
-    static let order: [AlbumCard] = {
-        var list = Suit.allCases.flatMap { suit in
-            Rank.allCases.map { AlbumCard(suit: suit, rank: $0) }
+    private final class OrderCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var generation = -1
+        private var cached: [AlbumCard] = []
+
+        func current() -> [AlbumCard] {
+            lock.lock()
+            defer { lock.unlock() }
+            let gen = ContentBook.shared.generation
+            if generation == gen, !cached.isEmpty { return cached }
+            var list = Suit.allCases.flatMap { suit in
+                Rank.allCases.map { AlbumCard(suit: suit, rank: $0) }
+            }
+            var rng = SeededRandom(seed: ContentBook.shared.seed("album-order"))
+            list.shuffle(using: &rng)
+            cached = list
+            generation = gen
+            return list
         }
-        var rng = SeededRandom(seed: DailyClock.seed("album-order|v1"))
-        list.shuffle(using: &rng)
-        return list
-    }()
+    }
+
+    private static let orderCache = OrderCache()
+
+    /// 승리할 때마다 앞에서부터 한 장씩 채운다. 순서는 초기화 전까지 고정이다.
+    static var order: [AlbumCard] { orderCache.current() }
 
     static func cards(for suit: Suit) -> [AlbumCard] {
         order.filter { $0.suit == suit }.sorted { $0.rank.rawValue < $1.rank.rawValue }
@@ -446,23 +461,10 @@ enum PuzzleCatalog {
         .yukon: [125, 130, 120, 120, 115, 115, 120, 115],
     ]
 
-    /// 주차마다 게임별로 다른 3개 시드를 고르기 위한 게임별 고정 오프셋.
-    private static let kindOffsets: [GameKind: Int] = Dictionary(uniqueKeysWithValues:
-        GameKind.allCases.map {
-            ($0, Int(DailyClock.seed("puzzle-week|\($0.rawValue)") % UInt64(seedsPerGame)))
-        })
-
-    /// 월요일 시작 주차 번호. 7일마다 1씩 증가한다.
-    static func weekOrdinal(weekStart: String) -> Int {
-        DailyClock.dayOrdinal(weekStart) / 7
-    }
-
-    /// 주차·게임·슬롯(0..<3)으로 8개 검증 시드 중 하나를 고른다.
+    /// 주차·게임·슬롯(0..<3)마다 8개 감사 시드 중 하나를 처음 한 번 랜덤으로 고른다.
     static func seedIndex(kind: GameKind, slot: Int, weekStart: String) -> Int {
-        let base = weekOrdinal(weekStart: weekStart) * perGame
-            + (kindOffsets[kind] ?? 0) + slot
-        let wrapped = base % seedsPerGame
-        return wrapped < 0 ? wrapped + seedsPerGame : wrapped
+        ContentBook.shared.pick("puzzle|\(weekStart)|\(kind.rawValue)|\(slot)",
+                                count: seedsPerGame)
     }
 
     /// 주차별 퍼즐 목록은 한 주 동안 고정이므로 마지막 주차 결과를 재사용한다.
@@ -470,13 +472,16 @@ enum PuzzleCatalog {
     private final class WeekCache: @unchecked Sendable {
         private let lock = NSLock()
         private var weekStart: String?
+        private var generation = -1
         private var defs: [PuzzleDef] = []
         private var byID: [String: PuzzleDef] = [:]
 
         private func reloadIfNeeded(weekStart: String) {
-            guard self.weekStart != weekStart else { return }
+            let gen = ContentBook.shared.generation
+            guard self.weekStart != weekStart || generation != gen else { return }
             let built = PuzzleCatalog.buildAll(weekStart: weekStart)
             self.weekStart = weekStart
+            generation = gen
             defs = built
             byID = Dictionary(uniqueKeysWithValues: built.map { ($0.id, $0) })
         }
@@ -499,23 +504,23 @@ enum PuzzleCatalog {
     private static let weekCache = WeekCache()
 
     private static func buildAll(weekStart: String) -> [PuzzleDef] {
-        GameKind.allCases.flatMap { kind -> [PuzzleDef] in
-            let par = pars[kind] ?? []
-            return (0..<perGame).map { slot in
-                let seedIndex = seedIndex(kind: kind, slot: slot, weekStart: weekStart)
-                let verified = CollectionCatalog.challenge(
-                    id: "game.\(kind.rawValue)#\(seedIndex)")?.challenge
-                let seed = verified?.seed
-                    ?? VerifiedSeeds.seed(kind: kind, options: .standard,
-                                          index: UInt64(seedIndex))
-                return PuzzleDef(id: "puzzle.\(kind.rawValue)#\(slot)",
-                                 kind: kind,
-                                 seed: seed,
-                                 options: verified?.options ?? .standard,
-                                 parMoves: par.indices.contains(seedIndex)
-                                     ? par[seedIndex] : (par.last ?? 100),
-                                 tier: min(3, slot),
-                                 number: slot + 1)
+        ContentBook.shared.transaction {
+            GameKind.allCases.flatMap { kind -> [PuzzleDef] in
+                let par = pars[kind] ?? []
+                return (0..<perGame).map { slot in
+                    let seedIndex = seedIndex(kind: kind, slot: slot,
+                                              weekStart: weekStart)
+                    let seed = CollectionCatalog.auditedSeed(kind: kind, index: seedIndex)
+                    let options = CollectionCatalog.options(kind: kind, index: seedIndex)
+                    return PuzzleDef(id: "puzzle.\(kind.rawValue)#\(slot)",
+                                     kind: kind,
+                                     seed: seed,
+                                     options: options,
+                                     parMoves: par.indices.contains(seedIndex)
+                                         ? par[seedIndex] : (par.last ?? 100),
+                                     tier: min(3, slot),
+                                     number: slot + 1)
+                }
             }
         }
     }
@@ -537,15 +542,12 @@ enum PuzzleCatalog {
         GameKind.allCases.flatMap { kind -> [PuzzleDef] in
             let par = pars[kind] ?? []
             return (0..<seedsPerGame).map { seedIndex in
-                let verified = CollectionCatalog.challenge(
-                    id: "game.\(kind.rawValue)#\(seedIndex)")?.challenge
-                let seed = verified?.seed
-                    ?? VerifiedSeeds.seed(kind: kind, options: .standard,
-                                          index: UInt64(seedIndex))
+                let seed = CollectionCatalog.auditedSeed(kind: kind, index: seedIndex)
+                let options = CollectionCatalog.options(kind: kind, index: seedIndex)
                 return PuzzleDef(id: "audit.\(kind.rawValue)#\(seedIndex)",
                                  kind: kind,
                                  seed: seed,
-                                 options: verified?.options ?? .standard,
+                                 options: options,
                                  parMoves: par.indices.contains(seedIndex)
                                      ? par[seedIndex] : (par.last ?? 100),
                                  tier: 0,

@@ -1,6 +1,6 @@
 // DailyExtras.swift — 오늘의 보물·임무·변형 모델.
 //
-// 세 기능 모두 날짜 시드로 고정해 같은 날에는 누구나 같은 목표를 본다.
+// 세 기능 모두 처음 만든 날 랜덤 시드로 한 번 정해 `content.json`에 저장한다.
 // 저장은 `daily.json`의 DailyState 확장 필드에만 한다(별도 파일 없음).
 
 import Foundation
@@ -37,7 +37,7 @@ struct TreasureHunt: Equatable, Sendable {
         }
 
         let suitKey = kind == .spider ? "\(options.spiderSuits)" : "all"
-        let seed = DailyClock.seed("treasure|\(day)|\(kind.rawValue)|\(suitKey)")
+        let seed = ContentBook.shared.seed("treasure|\(day)|\(kind.rawValue)|\(suitKey)")
         var rng = SeededRandom(seed: seed)
         var candidates = suits.flatMap { suit in
             Rank.allCases.map { TreasureKey(suit: suit, rank: $0) }
@@ -140,7 +140,7 @@ struct MissionPlan: Equatable, Sendable {
     let missions: [Mission]
 
     static func make(day: String) -> MissionPlan {
-        var rng = SeededRandom(seed: DailyClock.seed("mission|\(day)"))
+        var rng = SeededRandom(seed: ContentBook.shared.seed("mission|\(day)"))
         let cores: [MissionKind] = [.wins2, .plays3, .score2000]
         let extras: [MissionKind] = [.clean1, .noHint1, .daily1,
                                      .event1, .treasure1, .twist1]
@@ -206,7 +206,7 @@ enum DailyTwist: String, Codable, CaseIterable, Sendable, Equatable {
 
     static func make(day: String) -> DailyTwist {
         let all = DailyTwist.allCases
-        let index = Int(DailyClock.seed("twist|\(day)") % UInt64(all.count))
+        let index = Int(ContentBook.shared.seed("twist|\(day)") % UInt64(all.count))
         return all[index]
     }
 

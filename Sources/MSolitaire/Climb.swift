@@ -2,7 +2,7 @@
 //
 // 한 런은 목숨이 0이 될 때까지 이어진다. 단계를 이기면 다음 게임으로 넘어가고,
 // 5승마다 랩이 올라 난이도가 오른다. 보상은 외형뿐이라 오래 해도 손해가 없다.
-// 모든 단계는 런 시드 + 랩·단계·시도 횟수로 고정되어 같은 판이 재현된다.
+// 런 시드는 처음 시작할 때 랜덤으로 하나 저장하고, 단계 판은 그 런 시드에서 파생한다.
 
 import Foundation
 import MSolitaireKit
@@ -123,14 +123,9 @@ enum ClimbPlan {
         return VerifiedSeeds.seed(kind: kind, options: options, index: z &+ shift)
     }
 
-    /// 일일 등반 시드. 날짜 문자열이 같으면 같은 런이 된다.
+    /// 일일 등반 시드. 처음 시작하는 날 한 번 랜덤으로 만들어 저장한다.
     static func dailySeed(day: String) -> UInt64 {
-        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in "climb:\(day)".utf8 {
-            hash ^= UInt64(byte)
-            hash = hash &* 0x0000_0100_0000_01B3
-        }
-        return hash == 0 ? 0x5EED_0000_0000_0002 : hash
+        ContentBook.shared.seed("climb|daily|\(day)")
     }
 
     /// 승리 후 제시할 유물 3개. 같은 유물이 겹치지 않게 뽑는다.

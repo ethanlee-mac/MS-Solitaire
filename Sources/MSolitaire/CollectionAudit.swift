@@ -1,8 +1,7 @@
-// CollectionAudit.swift — 컬렉션 80도전의 시드가 실제로 풀리는지 감사한다.
+// CollectionAudit.swift — 컬렉션 120도전의 시드가 실제로 풀리는지 감사한다.
 //
-// `--audit-collections`는 각 도전의 해시 시드를 먼저 풀어 보고, 한도 안에
-// 풀리지 않으면 주변 시드를 차례로 시험해 승리가 확인된 시드를 찾는다.
-// 결과는 표준 출력에 Swift 사전 조각으로 찍고, `docs/collection-seeds.json`에도 쓴다.
+// `CollectionCatalog`는 키별 랜덤 시드로 검증 풀의 시드를 고른다. `--audit-collections`는
+// 각 도전의 시드가 실제 규칙으로 풀리는지 확인하고, 결과를 `docs/collection-seeds.json`에 쓴다.
 
 import Foundation
 import MSolitaireKit
@@ -631,7 +630,7 @@ enum CollectionAudit {
 
         print("")
         print("RESULT — solved \(entries.count - failures)/\(entries.count), failures \(failures)")
-        writeOverrides(entries)
+        writeReport(entries)
         return failures == 0 ? 0 : 1
     }
 
@@ -641,15 +640,9 @@ enum CollectionAudit {
         return ""
     }
 
-    private static func writeOverrides(_ entries: [Entry]) {
+    private static func writeReport(_ entries: [Entry]) {
         let changed = entries.filter { $0.solved && $0.verifiedSeed != $0.originalSeed }
-        print("VERIFIED SEEDS (\(entries.filter(\.solved).count)/\(entries.count)) — replaced \(changed.count)")
-        print("static let verifiedSeeds: [String: UInt64] = [")
-        for entry in entries where entry.solved {
-            print("    \"\(entry.id)\": \(entry.verifiedSeed),")
-        }
-        print("]")
-
+        print("VERIFIED SEEDS \(entries.filter(\.solved).count)/\(entries.count) — replaced \(changed.count)")
         writeJSON(entries)
     }
 

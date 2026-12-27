@@ -209,11 +209,12 @@ struct DailyChallenge: Equatable, Sendable {
 
     static func make(day: String, kind: GameKind) -> DailyChallenge {
         let options = kind.defaultOptions
-        // 날짜 순번으로 검증 시드 풀을 돌려 같은 날에는 항상 풀 수 있는 판이 나온다.
-        let ordinal = max(0, DailyClock.dayOrdinal(day))
-        let seed = VerifiedSeeds.seed(kind: kind, options: options,
-                                      index: UInt64(ordinal))
-        let goalSeed = DailyClock.seed("daily|\(day)|\(kind.rawValue)")
+        // 처음 만드는 날 한 번 랜덤 시드를 만들어 저장한다. 검증 풀에서 고르므로
+        // 풀 수 있는 판이 보장되고, 이후에는 같은 날·같은 게임에 항상 같은 판이 나온다.
+        let base = ContentBook.shared.seed("daily|\(day)|\(kind.rawValue)")
+        let seed = ContentBook.pickVerified(ContentBook.derive(base, salt: 1),
+                                            kind: kind, options: options)
+        let goalSeed = ContentBook.derive(base, salt: 2)
         let built = makeGoalsAndTier(kind: kind, seed: goalSeed, event: false)
         return DailyChallenge(day: day,
                               kind: kind,
@@ -308,25 +309,23 @@ struct DailyEvent: Equatable, Sendable {
     var titleKey: String { "event.title.\(titleIndex)" }
 
     static func make(day: String) -> DailyEvent {
-        let ordinal = DailyClock.dayOrdinal(day)
-        let count = GameKind.allCases.count
-        let index = ((ordinal % count) + count) % count
-        let kind = GameKind.allCases[index]
-        let originalSeed = DailyClock.seed("event|\(day)|\(kind.rawValue)")
+        // 날짜마다 처음 한 번 랜덤으로 게임 종류·옵션·규칙·판·목표·제목을 정해 저장한다.
+        let base = ContentBook.shared.seed("event|\(day)")
+        let kindIndex = Int(ContentBook.derive(base, salt: 1)
+                            % UInt64(GameKind.allCases.count))
+        let kind = GameKind.allCases[kindIndex]
+        let variantSeed = ContentBook.derive(base, salt: 2)
 
         var options = kind.defaultOptions
         var ruleKey = "event.rule.standard"
-        // 게임 종류가 6개라 `ordinal`만 쓰면 같은 게임이 늘 같은 패리티·나머지에 걸린다.
-        // 종류 순환이 한 바퀴 돌 때마다(=같은 게임의 다음 등장마다) 규칙을 바꾼다.
-        let occurrence = ordinal / count
         switch kind {
         case .klondike:
-            options = GameOptions(klondikeDraw: occurrence % 2 == 0 ? 3 : 1,
-                                  spiderSuits: 1)
-            ruleKey = options.klondikeDraw == 3 ? "event.rule.klondike3"
-                                               : "event.rule.klondike1"
+            let draw = (variantSeed & 1) == 0 ? 3 : 1
+            options = GameOptions(klondikeDraw: draw, spiderSuits: 1)
+            ruleKey = draw == 3 ? "event.rule.klondike3" : "event.rule.klondike1"
         case .spider:
-            let suits = [2, 4, 1][((occurrence % 3) + 3) % 3]
+            let choices = [1, 2, 4]
+            let suits = choices[Int((variantSeed >> 8) % UInt64(choices.count))]
             options = GameOptions(klondikeDraw: 1, spiderSuits: suits)
             ruleKey = suits == 2 ? "event.rule.spider2"
                                 : (suits == 4 ? "event.rule.spider4" : "event.rule.standard")
@@ -334,18 +333,10 @@ struct DailyEvent: Equatable, Sendable {
             break
         }
 
-        // 게임이 다시 등장할 때마다(그리고 룰 변형이 한 바퀴 돌 때마다) 검증 시드 풀을
-        // 순서대로 돌려 같은 날에는 항상 풀 수 있는 판이 나오게 한다.
-        let cycle: Int
-        switch kind {
-        case .klondike: cycle = 2
-        case .spider: cycle = 3
-        default: cycle = 1
-        }
-        let seedIndex = UInt64(max(0, occurrence / cycle))
-        let seed = VerifiedSeeds.seed(kind: kind, options: options, index: seedIndex)
+        let seed = ContentBook.pickVerified(ContentBook.derive(base, salt: 3),
+                                            kind: kind, options: options)
         let built = DailyChallenge.makeGoalsAndTier(kind: kind,
-                                                    seed: originalSeed ^ 0x9E37_79B9_7F4A_7C15,
+                                                    seed: ContentBook.derive(base, salt: 4),
                                                     event: true)
         let optionBump: Int
         switch kind {
@@ -356,13 +347,14 @@ struct DailyEvent: Equatable, Sendable {
         default:
             optionBump = 0
         }
+        let titleIndex = Int(ContentBook.derive(base, salt: 5) % 6)
 
         return DailyEvent(day: day,
                           kind: kind,
                           seed: seed,
                           options: options,
                           goals: built.goals,
-                          titleIndex: index,
+                          titleIndex: titleIndex,
                           ruleKey: ruleKey,
                           difficultyTier: min(3, built.tier + optionBump))
     }
