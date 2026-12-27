@@ -3461,6 +3461,37 @@ enum SelfTest {
                    String(format: "최소 %.2fpt", minGap))
         }
 
+        // 2c) 겹친 열에서 보이는 상단 스트립(28pt) 안에 코너 인덱스가 온전히 들어와야
+        //     한다. 랭크 글리프 하단과 작은 무늬 하단(27.8pt)이 모두 28pt 이하여야 한다.
+        for value in 1...13 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let rankBox = CardCornerIndex.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndex.suitRect(in: cardRectForPips)
+            let ok = !rankBox.isEmpty && !suitBox.isEmpty &&
+                rankBox.minX >= -0.001 && rankBox.maxX <= Metrics.cardW + 0.001 &&
+                rankBox.maxY <= CardCornerIndex.stackedStrip + 0.001 &&
+                suitBox.maxY <= CardCornerIndex.stackedStrip + 0.001
+            expect(ok, "\(rank.label) 코너 인덱스 28pt 스트립 안",
+                   String(format: "랭크 %.2f..%.2f · 무늬 maxY %.2f",
+                          rankBox.minY, rankBox.maxY, suitBox.maxY))
+        }
+
+        // 2d) 앞면 기하(글리프 Path·핍·코트 아트)는 52장 모두 한 번만 만들고 캐시에서 재사용한다.
+        for rank in Rank.allCases {
+            for suit in Suit.allCases {
+                _ = CardFaceGeometryCache.geometry(rank: rank, suit: suit)
+            }
+        }
+        let cachedCount = CardFaceGeometryCache.cachedGeometryCount()
+        expect(cachedCount == 52, "앞면 기하 52장 캐시", "\(cachedCount)장")
+        for rank in Rank.allCases {
+            for suit in Suit.allCases {
+                _ = CardFaceGeometryCache.geometry(rank: rank, suit: suit)
+            }
+        }
+        expect(CardFaceGeometryCache.cachedGeometryCount() == cachedCount,
+               "앞면 기하 캐시 재사용", "\(CardFaceGeometryCache.cachedGeometryCount())장")
+
         // 3) 핍끼리 겹치지 않아야 한다. 9·10은 예전 배치(30pt 간격·16pt 핍)에서
         //    가운데 열이 양쪽 열과 6px 겹쳐 한 덩어리로 보였다.
         let rect = CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH)
@@ -3607,9 +3638,11 @@ enum SelfTest {
                                             displayScale: 2)
             expect(again === image, "\(key) 뒷면 비트맵 캐시 재사용")
             if let px = grayPixels(image) {
+                // v2 메달리온은 테마에 따라 가운데가 밝은색(hilite)일 수 있다.
+                // 투명(흰색 255)만 아니면 채워진 것이다.
                 let center = px.data[(px.h / 2) * px.w + px.w / 2]
                 let corner = px.data[0]
-                expect(center < 200, "\(key) 뒷면 가운데 채움", "밝기 \(center)")
+                expect(center < 240, "\(key) 뒷면 가운데 채움", "밝기 \(center)")
                 expect(corner > 240, "\(key) 뒷면 모서리 투명", "밝기 \(corner)")
             }
         }
@@ -3634,7 +3667,7 @@ enum SelfTest {
             if let rendered = renderer.cgImage, let px = grayPixels(rendered) {
                 let center = px.data[(px.h / 2) * px.w + px.w / 2]
                 let corner = px.data[0]
-                expect(center < 200, "뒷면 비트맵 그리기 가운데 채움", "밝기 \(center)")
+                expect(center < 240, "뒷면 비트맵 그리기 가운데 채움", "밝기 \(center)")
                 expect(corner > 240, "뒷면 비트맵 그리기 모서리 투명", "밝기 \(corner)")
             } else {
                 expect(false, "뒷면 비트맵 그리기 렌더")
