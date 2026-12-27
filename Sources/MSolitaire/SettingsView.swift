@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var showResetConfirm = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 12) {
             header
 
             section(L("settings.game")) {
@@ -71,33 +71,33 @@ struct SettingsView: View {
             }
 
             section(L("settings.appearance")) {
-                row(L("settings.table")) {
-                    HStack(spacing: 8) {
-                        TableSwatch(key: controller.settings.table)
-                            .frame(width: 16, height: 16)
-                        Picker("", selection: $controller.settings.table) {
+                HStack(alignment: .top, spacing: 12) {
+                    AppearancePreview(table: controller.settings.table,
+                                      back: controller.settings.back,
+                                      face: controller.settings.face)
+                        .frame(width: 224, height: 164)
+                    VStack(alignment: .leading, spacing: 6) {
+                        appearancePicker(L("settings.table"),
+                                         selection: $controller.settings.table) {
                             ForEach(controller.tableOptions, id: \.self) { key in
                                 Text(L(tableThemes[key]?.titleKey ?? key)).tag(key)
                             }
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .frame(width: 190)
-                    }
-                }
-                row(L("settings.cardback")) {
-                    HStack(spacing: 8) {
-                        BackPreview(key: controller.settings.back)
-                            .frame(width: 20, height: 28)
-                        Picker("", selection: $controller.settings.back) {
+                        appearancePicker(L("settings.cardback"),
+                                         selection: $controller.settings.back) {
                             ForEach(controller.backOptions, id: \.self) { key in
                                 Text(L(backThemes[key]?.titleKey ?? key)).tag(key)
                             }
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .frame(width: 190)
+                        appearancePicker(L("settings.face"),
+                                         selection: $controller.settings.face) {
+                            ForEach(CardFaceStyle.allCases, id: \.self) { style in
+                                Text(L(style.titleKey)).tag(style.rawValue)
+                            }
+                        }
+                        Spacer(minLength: 0)
                     }
+                    .frame(width: 240, alignment: .leading)
                 }
                 Text(L("settings.appearance.note"))
                     .font(.system(size: 11))
@@ -157,7 +157,7 @@ struct SettingsView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(24)
+        .padding(20)
         .frame(width: 540)
         .background(Color(nsColor: .windowBackgroundColor))
         .alert(L("confirm.reset.progress.title"), isPresented: $showResetConfirm) {
@@ -186,7 +186,7 @@ struct SettingsView: View {
 
     private func section<Content: View>(_ title: String,
                                         @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(title.uppercased())
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.8)
@@ -203,5 +203,22 @@ struct SettingsView: View {
             Spacer()
             content()
         }
+    }
+
+    private func appearancePicker<Content: View>(_ title: String,
+                                                 selection: Binding<String>,
+                                                 @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            Picker("", selection: selection) {
+                content()
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .frame(width: 236, alignment: .leading)
+        }
+        .frame(width: 240, alignment: .leading)
     }
 }

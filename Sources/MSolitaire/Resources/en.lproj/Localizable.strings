@@ -119,6 +119,7 @@
 "settings.appearance" = "Appearance";
 "settings.table" = "Table";
 "settings.cardback" = "Card back";
+"settings.face" = "Card face";
 "settings.language" = "Language";
 "settings.sound" = "Sound";
 "settings.sound.effects" = "Sound effects";
@@ -441,6 +442,9 @@
 "back.waves" = "Sea waves";
 "back.laurel" = "Laurel";
 "back.aurora" = "Aurora";
+"face.classic" = "Classic";
+"face.letterpress" = "Letterpress · Vertical";
+"face.letterpress.horizontal" = "Letterpress · Horizontal";
 
 /* v0.5 — 오늘의 보물·임무·변형 */
 "treasure.help" = "Today's treasure: bring the three gold-framed cards to a foundation or clear them from the table.";

@@ -119,6 +119,7 @@
 "settings.appearance" = "모양";
 "settings.table" = "탁자";
 "settings.cardback" = "카드 뒷면";
+"settings.face" = "카드 앞면";
 "settings.language" = "언어";
 "settings.sound" = "소리";
 "settings.sound.effects" = "효과음";
@@ -441,6 +442,9 @@
 "back.waves" = "바다 물결";
 "back.laurel" = "월계관";
 "back.aurora" = "오로라";
+"face.classic" = "클래식";
+"face.letterpress" = "레터프레스 · 세로";
+"face.letterpress.horizontal" = "레터프레스 · 가로";
 
 /* v0.5 — 오늘의 보물·임무·변형 */
 "treasure.help" = "오늘의 보물: 금테 카드 3장을 파운데이션에 올리거나 판에서 없애면 찾은 것으로 칩니다.";

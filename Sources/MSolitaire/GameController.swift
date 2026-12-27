@@ -34,6 +34,8 @@ enum LanguageSetting: String, Codable, CaseIterable, Identifiable {
 struct AppSettings: Codable, Equatable {
     var table: String = "green"
     var back: String = "lattice"
+    /// 카드 앞면 스타일(`CardFaceStyle.rawValue`). 예전 설정엔 없으며 기본은 클래식.
+    var face: String = CardFaceStyle.classic.rawValue
     var language: LanguageSetting = .system
     var klondikeDraw: Int = 1
     var spiderSuits: Int = 1
@@ -46,15 +48,17 @@ struct AppSettings: Codable, Equatable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case table, back, language, klondikeDraw, spiderSuits, soundEnabled
+        case table, back, face, language, klondikeDraw, spiderSuits, soundEnabled
         case autoMoveEnabled, autoFinishEnabled
     }
 
-    /// v0.1.0 설정 파일에는 soundEnabled 키가 없다. 없으면 켜짐으로 읽는다.
+    /// v0.1.0 설정 파일에는 soundEnabled·face 키가 없다. 없으면 기본값으로 읽는다.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         table = try container.decodeIfPresent(String.self, forKey: .table) ?? "green"
         back = try container.decodeIfPresent(String.self, forKey: .back) ?? "lattice"
+        face = try container.decodeIfPresent(String.self, forKey: .face)
+            ?? CardFaceStyle.classic.rawValue
         language = try container.decodeIfPresent(LanguageSetting.self, forKey: .language) ?? .system
         klondikeDraw = try container.decodeIfPresent(Int.self, forKey: .klondikeDraw) ?? 1
         spiderSuits = try container.decodeIfPresent(Int.self, forKey: .spiderSuits) ?? 1

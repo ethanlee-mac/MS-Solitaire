@@ -147,9 +147,29 @@ enum SelfTest {
              .padding(18)
              .background(Color(hex: "#1E5B3A")))
 
+        // 카드 앞면 3종 비교 — 클래식 · 레터프레스 세로(A) · 레터프레스 가로(B).
+        emit("card-faces",
+             VStack(alignment: .leading, spacing: 14) {
+                 ForEach(CardFaceStyle.allCases, id: \.self) { style in
+                     VStack(alignment: .leading, spacing: 6) {
+                         Text(L(style.titleKey))
+                             .font(.system(size: 12, weight: .semibold))
+                             .foregroundStyle(.white)
+                         HStack(spacing: 14) {
+                             CardFaceProbe(rank: .ace, suit: .spades, scale: 1.4, style: style)
+                             CardFaceProbe(rank: .king, suit: .hearts, scale: 1.4, style: style)
+                             CardFaceProbe(rank: .seven, suit: .diamonds, scale: 1.4, style: style)
+                             CardFaceProbe(rank: .ten, suit: .clubs, scale: 1.4, style: style)
+                         }
+                     }
+                 }
+             }
+             .padding(18)
+             .background(Color(hex: "#1E5B3A")))
+
         controller.settings.table = "green"
         controller.settings.back = "lattice"
-        emit("settings-ko", SettingsView(controller: controller).frame(width: 540, height: 640))
+        emit("settings-ko", SettingsView(controller: controller).frame(width: 540))
         emit("help-ko", HelpView(controller: controller)
                 .environment(\.snapshotRender, true))
 
@@ -642,13 +662,16 @@ enum SelfTest {
         let rank: Rank
         let suit: Suit
         let scale: CGFloat
+        /// 기본은 레터프레스 세로(A안) — 기존 확대·간격 검사의 기준.
+        var style: CardFaceStyle = .letterpress
 
         var body: some View {
             Canvas { context, _ in
                 var ctx = context
                 ctx.scaleBy(x: scale, y: scale)
                 drawCardFace(&ctx, card: Card(id: 0, suit: suit, rank: rank),
-                             rect: CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH))
+                             rect: CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH),
+                             style: style)
             }
             .frame(width: Metrics.cardW * scale, height: Metrics.cardH * scale)
             .background(Color.white)
@@ -786,9 +809,26 @@ enum SelfTest {
             expect(decoded.klondikeDraw == 3 && decoded.spiderSuits == 2,
                    "기존 설정 난이도 유지")
             expect(decoded.soundEnabled, "효과음 기본 켜짐")
+            expect(decoded.face == CardFaceStyle.classic.rawValue,
+                   "기존 설정 카드 앞면 기본 클래식", decoded.face)
         } else {
             expect(false, "기존 설정 디코딩", legacy)
         }
+
+        var faceSettings = AppSettings()
+        faceSettings.face = CardFaceStyle.letterpressHorizontal.rawValue
+        if let data = try? JSONEncoder().encode(faceSettings),
+           let back = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            expect(back.face == CardFaceStyle.letterpressHorizontal.rawValue,
+                   "카드 앞면 설정 저장·복원", back.face)
+        } else {
+            expect(false, "카드 앞면 설정 인코딩")
+        }
+        for style in CardFaceStyle.allCases {
+            expect(L(style.titleKey) != style.titleKey, "카드 앞면 이름 번역 \(style.rawValue)",
+                   L(style.titleKey))
+        }
+        expect(CardFaceStyle(setting: "unknown") == .classic, "알 수 없는 앞면 값은 클래식")
 
         let controller = GameController()
         controller.settings.soundEnabled = false
@@ -3612,6 +3652,93 @@ enum SelfTest {
                 }
             }
             expect(stray == 0, "4♦ \(device)x 핍 아래-안쪽 잉크 없음", "잉여 픽셀 \(stray)개")
+        }
+
+        // 8) 카드 앞면 스타일 3종 — 클래식·레터프레스 세로(A)·가로(B).
+        for rank in Rank.allCases {
+            for suit in Suit.allCases {
+                _ = ClassicCardFaceGeometryCache.geometry(rank: rank, suit: suit)
+            }
+        }
+        let classicCount = ClassicCardFaceGeometryCache.cachedGeometryCount()
+        expect(classicCount == 52, "클래식 앞면 기하 52장 캐시", "\(classicCount)장")
+        for rank in [Rank.ace, .four, .king] {
+            for suit in Suit.allCases {
+                _ = ClassicCardFaceGeometryCache.geometry(rank: rank, suit: suit)
+            }
+        }
+        expect(ClassicCardFaceGeometryCache.cachedGeometryCount() == classicCount,
+               "클래식 앞면 기하 캐시 재사용", "\(ClassicCardFaceGeometryCache.cachedGeometryCount())장")
+
+        for value in 1...10 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let layout = classicPipLayout(rank: rank, in: cardRectForPips)
+            let rankBox = ClassicCardCornerIndex.rankRect(rank, in: cardRectForPips)
+            let suitBox = ClassicCardCornerIndex.suitRect(in: cardRectForPips)
+            let corners = [rankBox, suitBox,
+                           ClassicCardCornerIndex.mirrored(rankBox, in: cardRectForPips),
+                           ClassicCardCornerIndex.mirrored(suitBox, in: cardRectForPips)]
+            let half = layout.size / 2
+            var minGap = CGFloat.greatestFiniteMagnitude
+            for center in layout.centers {
+                let pip = CGRect(x: center.x - half, y: center.y - half,
+                                 width: layout.size, height: layout.size)
+                for corner in corners { minGap = min(minGap, rectGap(pip, corner)) }
+            }
+            expect(minGap >= ClassicCardCornerIndex.minClearance - 0.001,
+                   "클래식 \(rank.label) 코너 인덱스·핍 여백",
+                   String(format: "최소 %.2fpt", minGap))
+        }
+
+        // 레터프레스 가로(B) 인덱스 — 랭크 폭에 따라 무늬 위치가 달라진다.
+        for value in 1...10 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let layout = pipLayout(rank: rank, in: cardRectForPips, horizontal: true)
+            let rankBox = CardCornerIndexWide.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndexWide.suitRect(rank, in: cardRectForPips)
+            let corners = [rankBox, suitBox,
+                           CardCornerIndexWide.mirrored(rankBox, in: cardRectForPips),
+                           CardCornerIndexWide.mirrored(suitBox, in: cardRectForPips)]
+            let half = layout.size / 2
+            var minGap = CGFloat.greatestFiniteMagnitude
+            for center in layout.centers {
+                let pip = CGRect(x: center.x - half, y: center.y - half,
+                                 width: layout.size, height: layout.size)
+                for corner in corners { minGap = min(minGap, rectGap(pip, corner)) }
+            }
+            expect(minGap >= CardCornerIndexWide.minClearance - 0.001,
+                   "가로 \(rank.label) 코너 인덱스·핍 여백",
+                   String(format: "최소 %.2fpt", minGap))
+        }
+        for value in 1...13 {
+            guard let rank = Rank(rawValue: value) else { continue }
+            let rankBox = CardCornerIndexWide.rankRect(rank, in: cardRectForPips)
+            let suitBox = CardCornerIndexWide.suitRect(rank, in: cardRectForPips)
+            let ok = !rankBox.isEmpty && !suitBox.isEmpty &&
+                rankBox.minX >= -0.001 && suitBox.maxX <= Metrics.cardW + 0.001 &&
+                rankBox.maxY <= CardCornerIndex.stackedStrip + 0.001 &&
+                suitBox.maxY <= CardCornerIndex.stackedStrip + 0.001
+            expect(ok, "가로 \(rank.label) 코너 인덱스 28pt 스트립 안",
+                   String(format: "랭크 %.2f..%.2f · 무늬 %.2f..%.2f (x≤%.2f)",
+                          rankBox.minY, rankBox.maxY, suitBox.minY, suitBox.maxY, suitBox.maxX))
+        }
+
+        // 세 스타일 모두 실제로 그려지며 결과가 서로 달라야 한다(스타일 분기 회귀 방지).
+        var styleSums: [CardFaceStyle: Int] = [:]
+        for style in CardFaceStyle.allCases {
+            let renderer = ImageRenderer(content: CardFaceProbe(rank: .king, suit: .hearts,
+                                                                scale: 1, style: style))
+            guard let image = renderer.cgImage, let px = grayPixels(image) else {
+                expect(false, "\(style.rawValue) K♥ 렌더")
+                continue
+            }
+            let ink = px.data.reduce(0) { $0 + Int($1) }
+            styleSums[style] = ink
+            expect(ink > 0 && ink < px.w * px.h * 255, "\(style.rawValue) K♥ 잉크 있음", "합 \(ink)")
+        }
+        if styleSums.count == CardFaceStyle.allCases.count {
+            let values = CardFaceStyle.allCases.compactMap { styleSums[$0] }
+            expect(Set(values).count == values.count, "앞면 스타일 3종 렌더 구분", "\(values)")
         }
     }
 
