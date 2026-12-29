@@ -231,8 +231,9 @@ struct Stats: Codable, Equatable {
         max(0, games.values.reduce(0) { $0 + $1.played } - variantPlayed)
     }
 
-    /// 한 게임에서 변형을 알 수 없는 예전 기록(판·승). 없으면 nil.
-    /// 최고 점수·최단 시간은 합계와 변형 기록을 안전하게 분리할 수 없어 비워 둔다.
+    /// 한 게임에서 변형을 알 수 없는 예전 기록(판·승·최고 기록). 없으면 nil.
+    /// 구버전 stats.json의 최고 점수·최단 시간을 잃지 않도록 합계에서 보존한다.
+    /// 변형 기록보다 합계가 더 높거나 빠르면 그 기록은 예전 기록에서 나온 것이다.
     func legacyStat(_ kind: GameKind) -> GameStat? {
         let total = stat(kind)
         var known = GameStat()
@@ -244,6 +245,12 @@ struct Stats: Codable, Equatable {
         var legacy = GameStat()
         legacy.played = played
         legacy.won = max(0, total.won - known.won)
+        if total.bestScore > known.bestScore {
+            legacy.bestScore = total.bestScore
+        }
+        if total.bestTime > 0, known.bestTime == 0 || total.bestTime < known.bestTime {
+            legacy.bestTime = total.bestTime
+        }
         return legacy
     }
 }
@@ -337,7 +344,10 @@ final class GameController: ObservableObject {
     /// 이동을 한 번이라도 하면 켜지고, 실행 취소로 되돌려도 켜진 채로 둔다(실제 경과 시간).
     private(set) var hasStartedClock = false
 
+    /// 실행 취소 스택 상한. 오래된 항목부터 버려 메모리를 묶어 둔다.
+    private static let maxUndoDepth = 50
     private var undoStack: [GameSnapshot] = []
+    private var redoStack: [GameSnapshot] = []
     /// 패배 직전 국면. 결과 패널에서 되살릴 때 등반 실행 취소 예산과 무관하게 쓴다.
     private var lossRecovery: GameSnapshot?
     private var timer: Timer?
@@ -610,7 +620,7 @@ final class GameController: ObservableObject {
     }
 
     func saveNow() {
-        save()
+        saveAll()
     }
 
     /// 이번 주차 퍼즐 목록. 주차나 콘텐츠 원장 세대가 바뀔 때만 다시 만든다.
@@ -635,25 +645,29 @@ final class GameController: ObservableObject {
         return puzzleCacheByKind[kind] ?? []
     }
 
-    private func save() {
-        if game.status == .playing {
-            Self.write(SavedGame(snapshot: game.snapshot(),
-                                 elapsed: elapsed,
-                                 challenge: activeChallenge,
-                                 usedUndo: usedUndoThisGame,
-                                 usedHint: usedHintThisGame),
-                       to: Self.saveURL)
-        } else {
-            try? FileManager.default.removeItem(at: Self.saveURL)
+    /// 모든 저장 상태를 한 경로로 반영한다. 값이 바뀐 파일만 atomic write하고
+    /// 실패한 파일은 스냅숏을 갱신하지 않아 다음 저장에서 다시 시도한다.
+    func saveAll() {
+        saveAll(includeGameFile: true)
+    }
+
+    private func saveAll(includeGameFile: Bool) {
+        if includeGameFile {
+            if game.status == .playing {
+                Self.write(SavedGame(snapshot: game.snapshot(),
+                                     elapsed: elapsed,
+                                     challenge: activeChallenge,
+                                     usedUndo: usedUndoThisGame,
+                                     usedHint: usedHintThisGame),
+                           to: Self.saveURL)
+            } else {
+                try? FileManager.default.removeItem(at: Self.saveURL)
+            }
         }
         savedSettingsSnapshot = Self.persist(settings, saved: savedSettingsSnapshot,
                                              to: Self.settingsURL)
         savedStatsSnapshot = Self.persist(stats, saved: savedStatsSnapshot,
                                           to: Self.statsURL)
-        _ = ContentBook.shared.flush(to: Self.contentURL)
-    }
-
-    private func saveChallenges() {
         savedDailySnapshot = Self.persist(dailyState, saved: savedDailySnapshot,
                                           to: Self.dailyURL)
         savedCollectionSnapshot = Self.persist(collectionState,
@@ -675,6 +689,14 @@ final class GameController: ObservableObject {
         _ = ContentBook.shared.flush(to: Self.contentURL)
     }
 
+    private func save() {
+        saveAll(includeGameFile: true)
+    }
+
+    private func saveChallenges() {
+        saveAll(includeGameFile: false)
+    }
+
     private func settingsChanged(from old: AppSettings) {
         guard settings != old else { return }
         L10n.shared.set(code: settings.language.code)
@@ -686,8 +708,8 @@ final class GameController: ObservableObject {
            settings.klondikeDraw != old.klondikeDraw || settings.spiderSuits != old.spiderSuits {
             showMessage(L("settings.note"))
         }
-        savedSettingsSnapshot = Self.persist(settings, saved: savedSettingsSnapshot,
-                                             to: Self.settingsURL)
+        // 설정 변경은 게임 없이도 바로 저장되도록 통합 저장 경로를 쓴다.
+        saveAll(includeGameFile: false)
         bump()
     }
 
@@ -744,6 +766,7 @@ final class GameController: ObservableObject {
         hint = nil
         message = nil
         undoStack.removeAll()
+        redoStack.removeAll()
         lossRecovery = nil
         hasStartedClock = false
         outcomeRecorded = false
@@ -2113,8 +2136,7 @@ final class GameController: ObservableObject {
             }
             let before = game.snapshot()
             if game.performMove(from: pile, at: index, to: target) {
-                undoStack.append(before)
-                trimUndo()
+                pushUndo(before)
                 SoundPlayer.shared.play(.place)
                 finishAction()
             } else {
@@ -2131,8 +2153,7 @@ final class GameController: ObservableObject {
         if let current = selection?.pile, current != pile {
             let before = game.snapshot()
             if pyramid.removePair(current, pile) {
-                undoStack.append(before)
-                trimUndo()
+                pushUndo(before)
                 SoundPlayer.shared.play(.place)
                 finishAction()
                 return
@@ -2152,8 +2173,7 @@ final class GameController: ObservableObject {
         if card.rank == .king {
             let before = game.snapshot()
             if pyramid.removePair(pile, nil) {
-                undoStack.append(before)
-                trimUndo()
+                pushUndo(before)
                 SoundPlayer.shared.play(.place)
                 finishAction()
             }
@@ -2174,8 +2194,7 @@ final class GameController: ObservableObject {
         }
         let before = game.snapshot()
         if tri.play(slot: pile.index) {
-            undoStack.append(before)
-            trimUndo()
+            pushUndo(before)
             SoundPlayer.shared.play(.place)
             finishAction()
         }
@@ -2192,8 +2211,7 @@ final class GameController: ObservableObject {
                game.canDrop(run, from: current.pile, to: pile) {
                 let before = game.snapshot()
                 if game.performMove(from: current.pile, at: current.index, to: pile) {
-                    undoStack.append(before)
-                    trimUndo()
+                    pushUndo(before)
                     SoundPlayer.shared.play(.place)
                     finishAction()
                     return
@@ -2229,8 +2247,7 @@ final class GameController: ObservableObject {
         }
         let before = game.snapshot()
         if game.performMove(from: from, at: index, to: to) {
-            undoStack.append(before)
-            trimUndo()
+            pushUndo(before)
             SoundPlayer.shared.play(.place)
             finishAction()
         }
@@ -2251,8 +2268,7 @@ final class GameController: ObservableObject {
             showMessage(L("msg.turn.stock"))
             return
         }
-        undoStack.append(before)
-        trimUndo()
+        pushUndo(before)
         SoundPlayer.shared.play(.draw)
         finishAction()
     }
@@ -2332,10 +2348,12 @@ final class GameController: ObservableObject {
         }
 
         let snapshot: GameSnapshot?
+        var revivedFromLoss = false
         if wasLost, let recovery = lossRecovery {
             snapshot = recovery
             lossRecovery = nil
             _ = undoStack.popLast()
+            revivedFromLoss = true
         } else {
             snapshot = undoStack.popLast()
         }
@@ -2343,6 +2361,14 @@ final class GameController: ObservableObject {
             SoundPlayer.shared.play(.invalid)
             showMessage(L("msg.undo.empty"))
             return
+        }
+        // 되돌린 직전 상태를 다시 실행할 수 있도록 Redo에 남긴다.
+        // 패배 되살리기는 Redo 대상이 아니므로 비운다.
+        if revivedFromLoss {
+            redoStack.removeAll()
+        } else {
+            redoStack.append(game.snapshot())
+            trimRedo()
         }
         game.restore(snapshot)
         selection = nil
@@ -2379,11 +2405,58 @@ final class GameController: ObservableObject {
         return game.status == .playing
     }
 
+    /// 실행 취소를 다시 실행한다. 새 이동을 두면 Redo 스택은 비워진다.
+    func redo() {
+        guard game.status == .playing else { return }
+        if activeDailyTwist?.blocksUndo == true {
+            SoundPlayer.shared.play(.invalid)
+            showMessage(L("msg.twist.noUndo"))
+            return
+        }
+        if let run = climbState.run, run.active, !isClimbing,
+           isClimbStageBoard(run) { return }
+        guard let snapshot = redoStack.popLast() else {
+            SoundPlayer.shared.play(.invalid)
+            showMessage(L("msg.redo.empty"))
+            return
+        }
+        undoStack.append(game.snapshot())
+        trimUndo()
+        game.restore(snapshot)
+        selection = nil
+        hint = nil
+        message = nil
+        SoundPlayer.shared.play(.place)
+        save()
+        bump()
+    }
+
+    var canRedo: Bool {
+        if activeDailyTwist?.blocksUndo == true { return false }
+        guard game.status == .playing, !redoStack.isEmpty else { return false }
+        if let run = climbState.run, run.active, !isClimbing,
+           isClimbStageBoard(run) { return false }
+        return true
+    }
+
     // MARK: 마무리 판정
 
+    /// 새 이동을 기록하고 Redo 스택을 비운다.
+    private func pushUndo(_ snapshot: GameSnapshot) {
+        undoStack.append(snapshot)
+        trimUndo()
+        redoStack.removeAll()
+    }
+
     private func trimUndo() {
-        if undoStack.count > 200 {
-            undoStack.removeFirst(undoStack.count - 200)
+        if undoStack.count > Self.maxUndoDepth {
+            undoStack.removeFirst(undoStack.count - Self.maxUndoDepth)
+        }
+    }
+
+    private func trimRedo() {
+        if redoStack.count > Self.maxUndoDepth {
+            redoStack.removeFirst(redoStack.count - Self.maxUndoDepth)
         }
     }
 
@@ -2464,11 +2537,37 @@ final class GameController: ObservableObject {
         }
         if movedAny {
             if recordUndo {
-                undoStack.append(before)
-                trimUndo()
+                pushUndo(before)
             }
             SoundPlayer.shared.play(.place)
         }
+    }
+
+    /// 메뉴·단축키로 지금 바로 자동 완성을 요청할 수 있는지.
+    var canRequestAutoFinish: Bool {
+        game.status == .playing && !autoFoundationSources().isEmpty
+    }
+
+    /// 사용자가 자동 완성 단축키를 눌렀을 때. 끝낼 수 없으면 안내만 한다.
+    func requestAutoFinish() {
+        guard canRequestAutoFinish else {
+            SoundPlayer.shared.play(.invalid)
+            showMessage(L("msg.autofinish.none"))
+            bump()
+            return
+        }
+        let beforeMoves = game.moves
+        autoFinishIfPossible(recordUndo: true)
+        guard game.moves != beforeMoves else {
+            SoundPlayer.shared.play(.invalid)
+            showMessage(L("msg.autofinish.none"))
+            bump()
+            return
+        }
+        recordTreasure(active: activeChallenge)
+        checkOutcome()
+        save()
+        bump()
     }
 
     /// 파운데이션으로만 끝까지 올릴 수 있으면(=이미 이긴 판) 한 번에 클리어한다.
@@ -2486,8 +2585,7 @@ final class GameController: ObservableObject {
             let before = game.snapshot()
             if drainFoundations(game) {
                 if recordUndo {
-                    undoStack.append(before)
-                    trimUndo()
+                    pushUndo(before)
                 }
                 SoundPlayer.shared.play(.place)
             }
@@ -2516,8 +2614,7 @@ final class GameController: ObservableObject {
             }
             if applied && game.status == .won {
                 if recordUndo {
-                    undoStack.append(before)
-                    trimUndo()
+                    pushUndo(before)
                 }
                 SoundPlayer.shared.play(.place)
             } else {
@@ -2532,8 +2629,7 @@ final class GameController: ObservableObject {
         let before = game.snapshot()
         if drainFoundations(game) {
             if recordUndo {
-                undoStack.append(before)
-                trimUndo()
+                pushUndo(before)
             }
             SoundPlayer.shared.play(.place)
         }

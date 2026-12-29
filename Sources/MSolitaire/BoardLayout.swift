@@ -22,6 +22,41 @@ struct SlotSpot: Identifiable {
     var id: String { "slot-\(pile.kind.rawValue)-\(pile.index)" }
 }
 
+/// 카드 판을 실제 창 크기에 맞추는 비율·여백 계산. 판 좌표(1x 논리)와 화면 좌표를 오간다.
+/// 가로·세로는 같은 배율로 맞추고, 아주 큰 창에서는 카드가 지나치게 커지지 않게 최대 배율을 제한한다.
+struct BoardViewport: Equatable {
+    static let maxScale: CGFloat = 1.5
+
+    let size: CGSize
+    let scale: CGFloat
+    let offset: CGPoint
+
+    static func fit(size: CGSize) -> BoardViewport {
+        guard size.width > 0, size.height > 0 else {
+            return BoardViewport(size: size, scale: 1, offset: .zero)
+        }
+        let raw = min(size.width / BoardLayout.designWidth,
+                      size.height / BoardLayout.designHeight)
+        let scale = min(max(raw, 0.01), maxScale)
+        let offset = CGPoint(x: (size.width - BoardLayout.designWidth * scale) / 2,
+                             y: (size.height - BoardLayout.designHeight * scale) / 2)
+        return BoardViewport(size: size, scale: scale, offset: offset)
+    }
+
+    func logicalPoint(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: (point.x - offset.x) / scale, y: (point.y - offset.y) / scale)
+    }
+
+    func viewPoint(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x * scale + offset.x, y: point.y * scale + offset.y)
+    }
+
+    func viewRect(_ rect: CGRect) -> CGRect {
+        CGRect(origin: viewPoint(rect.origin),
+               size: CGSize(width: rect.width * scale, height: rect.height * scale))
+    }
+}
+
 struct BoardLayout {
     static let designWidth: CGFloat = 1080
     static let designHeight: CGFloat = 692

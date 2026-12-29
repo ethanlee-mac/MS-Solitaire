@@ -149,10 +149,7 @@ struct BoardView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let scale = min(geo.size.width / BoardLayout.designWidth,
-                            geo.size.height / BoardLayout.designHeight)
-            let offset = CGPoint(x: (geo.size.width - BoardLayout.designWidth * scale) / 2,
-                                 y: (geo.size.height - BoardLayout.designHeight * scale) / 2)
+            let viewport = BoardViewport.fit(size: geo.size)
 
             ZStack {
                 // 배경은 Canvas 밖에서 그린다. 드래그·애니메이션마다 큰 그라디언트를 다시
@@ -165,16 +162,24 @@ struct BoardView: View {
 
                 Canvas { context, _ in
                     var ctx = context
-                    ctx.translateBy(x: offset.x, y: offset.y)
-                    ctx.scaleBy(x: scale, y: scale)
+                    ctx.translateBy(x: viewport.offset.x, y: viewport.offset.y)
+                    ctx.scaleBy(x: viewport.scale, y: viewport.scale)
                     drawBoard(&ctx)
                 }
             }
             .contentShape(Rectangle())
-            .gesture(dragGesture(scale: scale, offset: offset))
-            .simultaneousGesture(tapGesture(scale: scale, offset: offset))
+            .gesture(dragGesture(viewport: viewport))
+            .simultaneousGesture(tapGesture(viewport: viewport))
             .accessibilityLabel(Text(L(controller.kind.titleKey)))
             .accessibilityValue(Text("\(L("hud.score")) \(controller.score), \(L("hud.moves")) \(controller.moves)"))
+            .accessibilityHint(Text(AccessibilityText.boardHint))
+            .accessibilityChildren {
+                ForEach(layout.cards) { spot in
+                    Text(AccessibilityText.cardLabel(for: spot))
+                        .accessibilityLabel(Text(AccessibilityText.cardLabel(for: spot)))
+                        .accessibilityHint(Text(AccessibilityText.cardHint))
+                }
+            }
         }
         .onChange(of: controller.revision) { _, _ in
             refreshLayout()
@@ -196,15 +201,10 @@ struct BoardView: View {
 
     // MARK: 입력
 
-    private func logicalPoint(_ point: CGPoint, scale: CGFloat, offset: CGPoint) -> CGPoint {
-        CGPoint(x: (point.x - offset.x) / scale, y: (point.y - offset.y) / scale)
-    }
-
-    private func tapGesture(scale: CGFloat, offset: CGPoint) -> some Gesture {
+    private func tapGesture(viewport: BoardViewport) -> some Gesture {
         SpatialTapGesture()
             .onEnded { value in
-                let point = logicalPoint(value.location, scale: scale, offset: offset)
-                handleTap(at: point)
+                handleTap(at: viewport.logicalPoint(value.location))
             }
     }
 
@@ -231,10 +231,11 @@ struct BoardView: View {
         }
     }
 
-    private func dragGesture(scale: CGFloat, offset: CGPoint) -> some Gesture {
-        DragGesture(minimumDistance: 7)
+    private func dragGesture(viewport: BoardViewport) -> some Gesture {
+        let scale = viewport.scale
+        return DragGesture(minimumDistance: 7)
             .onChanged { value in
-                let start = logicalPoint(value.startLocation, scale: scale, offset: offset)
+                let start = viewport.logicalPoint(value.startLocation)
                 if drag == nil {
                     guard controller.kind != .pyramid, controller.kind != .triPeaks,
                           controller.status == .playing,
@@ -264,7 +265,7 @@ struct BoardView: View {
             .onEnded { value in
                 guard let current = drag else { return }
                 drag = nil
-                let end = logicalPoint(value.location, scale: scale, offset: offset)
+                let end = viewport.logicalPoint(value.location)
                 guard let target = layout.dropTarget(at: end, kind: controller.kind),
                       target != current.pile else {
                     pendingOrigins.removeAll()

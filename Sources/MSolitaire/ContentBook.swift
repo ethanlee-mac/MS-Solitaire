@@ -157,12 +157,18 @@ final class ContentBook: @unchecked Sendable {
     }
 
     /// 모든 콘텐츠를 잊는다. 다음 `seed(_:)`는 새 랜덤 시드를 만든다.
+    /// 비운 원장을 디스크에 즉시 반영해, 뒤이은 생성·저장이 실패하거나
+    /// 중간에 종료돼도 옛 콘텐츠가 남지 않게 한다. 쓰기 실패 시 dirty를 유지해
+    /// 다음 flush에서 다시 시도한다.
     func reset() {
         lock.lock()
         defer { lock.unlock() }
         seeds = [:]
         dirty = true
         changeCount += 1
+        if let url = boundURL, writeLocked(to: url) {
+            dirty = false
+        }
     }
 
     func snapshot() -> [String: UInt64] {

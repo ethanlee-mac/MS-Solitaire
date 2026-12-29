@@ -35,7 +35,7 @@ struct RootView: View {
             bottomBar
         }
         .background(Palette.chrome)
-        .frame(minWidth: 960, minHeight: 680)
+        .frame(minWidth: Metrics.windowMinW, minHeight: Metrics.windowMinH)
         .sheet(isPresented: $controller.showSettings) {
             SettingsView(controller: controller)
         }
@@ -839,6 +839,7 @@ struct ChromeButton: View {
         }
         .buttonStyle(.plain)
         .help(title)
+        .accessibilityLabel(Text(title))
     }
 }
 

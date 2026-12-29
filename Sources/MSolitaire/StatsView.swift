@@ -134,8 +134,8 @@ struct StatsView: View {
                     value("\(legacy.played)")
                     value("\(legacy.won)")
                     value(percent(legacy))
-                    value(L("stats.none"))
-                    value(L("stats.none"))
+                    value(legacy.bestScore > 0 ? "\(legacy.bestScore)" : L("stats.none"))
+                    value(timeText(legacy.bestTime))
                 }
             }
         }
@@ -175,6 +175,9 @@ struct StatsView: View {
             }
             if controller.stats.legacyPlayed > 0 {
                 Text(LF("stats.legacy", controller.stats.legacyPlayed))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                Text(L("stats.legacy.note"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }

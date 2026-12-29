@@ -65,8 +65,8 @@ public struct Hint: Equatable, Sendable {
 }
 
 /// 힌트가 직전 수의 즉시 역이동을 피할 수 있도록 남기는 최근 이동 기록.
-/// 저장 스냅숏에는 넣지 않는다(저장 포맷 불변).
-public struct MoveRecord: Equatable, Sendable {
+/// 스냅숏에 함께 담아 Undo/Redo 뒤에도 직전 이동을 그대로 복원한다.
+public struct MoveRecord: Equatable, Codable, Sendable {
     public var from: PileID
     public var to: PileID
     public var cardIndex: Int
@@ -100,10 +100,12 @@ public struct GameSnapshot: Codable, Sendable {
     public var options: GameOptions
     public var seed: UInt64
     public var started: Bool
+    /// 직전 이동. 예전 save.json에는 없으므로 옵셔널로 읽는다.
+    public var lastMove: MoveRecord?
 
     public init(kind: GameKind, piles: [Pile], score: Int, moves: Int, passes: Int,
                 streak: Int, status: GameStatus, options: GameOptions, seed: UInt64,
-                started: Bool) {
+                started: Bool, lastMove: MoveRecord? = nil) {
         self.kind = kind
         self.piles = piles
         self.score = score
@@ -114,6 +116,7 @@ public struct GameSnapshot: Codable, Sendable {
         self.options = options
         self.seed = seed
         self.started = started
+        self.lastMove = lastMove
     }
 }
 
@@ -156,7 +159,7 @@ open class BaseGame: SolitaireGame {
     public var started: Bool = false
 
     /// 직전에 성공한 이동. 힌트가 즉시 역이동(A→B→A)을 피하는 데 쓴다.
-    /// 저장 스냅숏에는 넣지 않으며 `restore`·스톡 사용에서 지운다.
+    /// 스냅숏에 담아 Undo/Redo 뒤에도 복원된다.
     public var lastMove: MoveRecord?
 
     public init(kind: GameKind, piles: [Pile], options: GameOptions, seed: UInt64) {
@@ -253,7 +256,7 @@ open class BaseGame: SolitaireGame {
     public func snapshot() -> GameSnapshot {
         GameSnapshot(kind: kind, piles: piles, score: score, moves: moves, passes: passes,
                      streak: streak, status: status, options: options, seed: seed,
-                     started: started)
+                     started: started, lastMove: lastMove)
     }
 
     public func restore(_ snapshot: GameSnapshot) {
@@ -267,7 +270,7 @@ open class BaseGame: SolitaireGame {
         options = snapshot.options
         seed = snapshot.seed
         started = snapshot.started
-        lastMove = nil
+        lastMove = snapshot.lastMove
     }
 
     // MARK: 이동 기록·힌트 후보

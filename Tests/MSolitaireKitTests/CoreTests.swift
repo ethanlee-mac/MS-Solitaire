@@ -691,7 +691,7 @@ final class CoreTests: XCTestCase {
     func testVerifiedSeedsCoverEveryOption() {
         for variant in VerifiedSeedVariant.allCases {
             let pool = VerifiedSeeds.pool(for: variant)
-            XCTAssertFalse(pool.isEmpty, variant.rawValue)
+            XCTAssertGreaterThanOrEqual(pool.count, 50, "\(variant.rawValue) 풀 50개 이상")
             XCTAssertEqual(Set(pool).count, pool.count, variant.rawValue)
             XCTAssertEqual(VerifiedSeeds.seed(kind: variant.kind,
                                               options: variant.options, index: 0),
@@ -720,12 +720,64 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testSnapshotPreservesLastMove() throws {
+        let record = MoveRecord(from: PileID(.tableau, 0), to: PileID(.tableau, 1),
+                                cardIndex: 0, count: 1, cardID: 42)
+        let snapshot = GameSnapshot(kind: .freeCell, piles: [], score: 0, moves: 1,
+                                    passes: 0, streak: 0, status: .playing,
+                                    options: .standard, seed: 7, started: true,
+                                    lastMove: record)
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(GameSnapshot.self, from: data)
+        XCTAssertEqual(decoded.lastMove, record, "스냅숏 lastMove 저장·복원")
+
+        let game = GameFactory.make(kind: .freeCell, seed: 7)
+        game.restore(snapshot)
+        XCTAssertEqual(game.lastMove, record, "게임 복원 뒤 lastMove 유지")
+        XCTAssertEqual(game.snapshot().lastMove, record, "스냅숏 왕복 lastMove 유지")
+
+        // 예전 save.json처럼 lastMove가 없는 스냅숏도 읽힌다.
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "lastMove")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        let legacy = try JSONDecoder().decode(GameSnapshot.self, from: legacyData)
+        XCTAssertNil(legacy.lastMove, "lastMove 없는 예전 스냅숏 호환")
+        game.restore(legacy)
+        XCTAssertNil(game.lastMove, "lastMove 없는 스냅숏 복원은 nil")
+    }
+
     func testFactoryMakesEveryGame() {
         for kind in GameKind.allCases {
             let game = GameFactory.make(kind: kind, seed: 2026)
             XCTAssertEqual(game.kind, kind)
             let total = game.piles.reduce(0) { $0 + $1.cards.count }
             XCTAssertGreaterThanOrEqual(total, 52, "\(kind) 카드 수")
+        }
+    }
+
+    func testShortcutMappingCoversActionsAndHasNoConflicts() {
+        let menuActions = Set(GameShortcuts.menu.map(\.action))
+        for action in ShortcutAction.allCases where action != .switchGame {
+            XCTAssertTrue(menuActions.contains(action), "메뉴 단축키 누락: \(action.rawValue)")
+            XCTAssertNotNil(GameShortcuts.shortcut(for: action))
+        }
+        XCTAssertEqual(GameShortcuts.switchGameShortcuts.count, 6, "게임 전환 단축키 6개")
+        XCTAssertEqual(GameShortcuts.switchGameShortcuts.map(\.key),
+                       ["1", "2", "3", "4", "5", "6"])
+
+        let displays = GameShortcuts.all.map(\.display)
+        XCTAssertEqual(Set(displays).count, displays.count, "단축키 조합 중복: \(displays)")
+
+        XCTAssertEqual(GameShortcuts.newGame.display, "⌘N")
+        XCTAssertEqual(GameShortcuts.undo.display, "⌘Z")
+        XCTAssertEqual(GameShortcuts.redo.display, "⇧⌘Z")
+        XCTAssertEqual(GameShortcuts.hint.display, "⇧⌘H")
+        XCTAssertEqual(GameShortcuts.autoFinish.display, "⇧⌘F")
+        XCTAssertEqual(GameShortcuts.settings.display, "⌘,")
+        for shortcut in GameShortcuts.all {
+            XCTAssertTrue(shortcut.modifiers.contains(.command),
+                          "모든 단축키는 ⌘ 조합: \(shortcut.display)")
         }
     }
 }
