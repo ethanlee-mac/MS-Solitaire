@@ -2,7 +2,7 @@
 > 정리 기준 2026-12-29. 남은 일은 여기 한 곳에만 모은다.
 
 ## ⓪ 다음 세션 시작점
-- **상태**: **v1.0.0 릴리스·설치 완료** — 검증 시드 풀 50종 이상·ContentBook 안정성·Undo 50/Redo·수동 자동 완성·혼합 컬렉션·통계 마이그레이션·통합 저장·UTC 키·창 크기 조절·접근성/키보드. PR 머지·태그·GitHub 릴리스·설치본 1.0.0(44) 패키징 기록은 릴리스 후 갱신.
+- **상태**: **v1.0.0 릴리스·설치 완료** — 검증 시드 풀 50종 이상·ContentBook 안정성·Undo 50/Redo·수동 자동 완성·혼합 컬렉션·통계 마이그레이션·통합 저장·UTC 키·창 크기 조절·접근성/키보드. 기능·문서 PR #67 머지(`723d22c`) · 태그 `v1.0.0` · GitHub 릴리스(`MS-Solitaire-1.0.0.zip`, SHA-256 `cc86f1e1…`) · 설치본 1.0.0(44) 패키징·`--selftest` 1328/1328
 - **기준**: `/Users/lee/Documents/Apps/MS-Solitaire` · 설정 `~/Library/Application Support/MS-Solitaire/`
 - **검증 명령**: `./build.sh test` (규칙 57) · `./build.sh selftest` (자체 검사 1328) · `./build.sh bench` (board 2.66 · root 18.02ms · memory 70.4MB) · `./build.sh shots` (56장)
 - **바로 할 일**: 사용자 실기 확인(창 크기 조절·VoiceOver 라벨·⇧⌘Z/⇧⌘F·새 검증 시드 풀). 다음 기능 요청은 새 브랜치에서.
@@ -39,7 +39,7 @@
 - [ ] 실제 창에서 10월 30일 도전 중 상단 바·배너·⌘D 날짜 유지 확인 (v0.4.7부터 대기)
 
 ## ② 완료
-- [x] **v1.0.0 릴리스** — 검증 시드 풀 50종 이상·`--regenerate-verified`/`--audit-verified`·ContentBook reset 즉시 flush/재시도·Undo 50/Redo/`lastMove`·수동 자동 완성 ⇧⌘F·혼합 컬렉션 6게임 순환·legacy bestScore/bestTime 보존·`saveAll()` 통합 저장·UTC 콘텐츠 키·창 최소 960×680/최대 1.5배·`GameShortcuts` 단일 단축키·VoiceOver 라벨. `swift test` 57/57 · `--selftest` 1328/1328 · `--shots` 56장 · i18n 696:696 · 앱 1.0.0(44)
+- [x] **v1.0.0 릴리스** — 검증 시드 풀 50종 이상·`--regenerate-verified`/`--audit-verified`·ContentBook reset 즉시 flush/재시도·Undo 50/Redo/`lastMove`·수동 자동 완성 ⇧⌘F·혼합 컬렉션 6게임 순환·legacy bestScore/bestTime 보존·`saveAll()` 통합 저장·UTC 콘텐츠 키·창 최소 960×680/최대 1.5배·`GameShortcuts` 단일 단축키·VoiceOver 라벨. PR #67 머지(`723d22c`) · 태그 `v1.0.0` · GitHub 릴리스(`MS-Solitaire-1.0.0.zip`, SHA-256 `cc86f1e1…`) · 설치본 1.0.0(44) 패키징·`--selftest` 1328/1328 · `swift test` 57/57 · `--shots` 56장 · i18n 696:696 · `--audit-verified` 627/627
 - [x] **v0.9.4 릴리스** — 콘텐츠 랜덤 시드 생성·`content.json` 불변 저장·전체 초기화 재생성 · 기능 PR #63 머지(`00c7fa5`) · 문서/버전 PR #64 머지(`9bd2727`) · 태그 `v0.9.4` · GitHub 릴리스(`MS-Solitaire-0.9.4.zip`, SHA-256 `e55bf0e4…`) · 설치본 0.9.4(43) 패키징·`--selftest` 1192/1192
 - [x] **v0.9.3 릴리스** — 카드 앞면 3종·224×164 모양 미리보기·5♠ 핍 깨짐 수정·모든 데이터 초기화·랜딩 갱신 · 기능 PR #60 머지(`37e37f7`) · 문서/버전 PR #61 머지(`b65fab3`) · 태그 `v0.9.3` · GitHub 릴리스(`MS-Solitaire-0.9.3.zip`) · 설치본 0.9.3(42) 패키징
 - [x] **카드 아트 v2(letterpress)** — 아이보리 종이·골드 헤어라인·Georgia Bold 16pt 세리프 인덱스(코너 여백 3pt)·에이스 링/마름모·심볼릭 코트(K/Q/J)·뒷면 8종(월계수·오로라 전용 패턴)·앞면 기하 52장 캐시 (검사 55/1087, bench 0.66/7.43ms)
