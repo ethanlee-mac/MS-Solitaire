@@ -150,6 +150,9 @@ enum CollectionAudit {
             } ?? 2_500_000
             return auditVerified(nodeLimit: limit)
         }
+        if args.contains("--regenerate-verified") {
+            return regenerateVerified(args: args)
+        }
         if args.contains("--audit-goals") {
             let penalty = args.firstIndex(of: "--depth-penalty").flatMap { i in
                 i + 1 < args.count ? Int(args[i + 1]) : nil
@@ -224,6 +227,103 @@ enum CollectionAudit {
         }
         print("RESULT — \(total - failures)/\(total) solved, failures \(failures)")
         return failures == 0 ? 0 : 1
+    }
+
+    // MARK: 검증 시드 풀 재생성
+
+    /// `--regenerate-verified`: 결정적 시드 순회로 풀 수 있는 시드만 모아 검증 풀을 다시 만든다.
+    /// - `--variant <이름[,이름…]>` 대상 변형(기본 전체)
+    /// - `--count N` 변형별 목표 개수(기본 50)
+    /// - `--start S` 첫 후보 시드(기본 1) · `--stride D` 후보 간격(기본 1)
+    /// - `--max-candidates M` 변형별 최대 후보 수(기본 50000)
+    /// - `--node-limit L` 솔버 노드 한도(기본 `Solvability.defaultNodeLimit`)
+    /// - `--output <경로>` 결과 JSON(기본 `docs/verified-seeds.json`)
+    private static func regenerateVerified(args: [String]) -> Int32 {
+        func value(_ flag: String) -> String? {
+            guard let index = args.firstIndex(of: flag), index + 1 < args.count else { return nil }
+            return args[index + 1]
+        }
+        let count = max(0, Int(value("--count") ?? "") ?? 50)
+        let start = UInt64(value("--start") ?? "") ?? 1
+        let stride = max(1, UInt64(value("--stride") ?? "") ?? 1)
+        let maxCandidates = max(1, Int(value("--max-candidates") ?? "") ?? 50_000)
+        let nodeLimit = Int(value("--node-limit") ?? "") ?? Solvability.defaultNodeLimit
+        let outputPath = value("--output") ?? "docs/verified-seeds.json"
+        let filter = value("--variant").map {
+            Set($0.split(separator: ",").map(String.init))
+        }
+        let variants = VerifiedSeedVariant.allCases.filter {
+            filter == nil || filter!.contains($0.rawValue)
+        }
+        guard !variants.isEmpty else {
+            print("REGENERATE — 알 수 없는 --variant")
+            return 2
+        }
+        print("REGENERATE VERIFIED SEEDS — \(variants.count) variants, target \(count) each, "
+            + "start \(start), stride \(stride), maxCandidates \(maxCandidates), "
+            + "nodeLimit \(nodeLimit)")
+        var results: [[String: Any]] = []
+        var failed = 0
+        let begin = Date()
+        for variant in variants {
+            let options = variant.options
+            var seeds: [UInt64] = []
+            var seen: Set<UInt64> = []
+            var scanned = 0
+            let variantBegin = Date()
+            while seeds.count < count && scanned < maxCandidates {
+                let seed = start &+ UInt64(scanned) &* stride
+                scanned += 1
+                guard seen.insert(seed).inserted else { continue }
+                let report = Solvability.solve(kind: variant.kind, seed: seed,
+                                               options: options, nodeLimit: nodeLimit)
+                if report.solved {
+                    seeds.append(seed)
+                    print("WIN \(variant.rawValue) \(seeds.count)/\(count) seed \(seed) "
+                        + "nodes \(report.nodes) \(String(format: "%.2fs", report.elapsed))")
+                }
+            }
+            if seeds.count < count { failed += 1 }
+            let elapsed = Date().timeIntervalSince(variantBegin)
+            print("POOL \(variant.rawValue) \(seeds.count)/\(count) scanned \(scanned) "
+                + "\(String(format: "%.1fs", elapsed))")
+            print("SWIFT \(variant.rawValue): ["
+                + seeds.map(String.init).joined(separator: ", ") + "]")
+            results.append([
+                "variant": variant.rawValue,
+                "kind": variant.kind.rawValue,
+                "draw": options.klondikeDraw,
+                "suits": options.spiderSuits,
+                "poolSize": seeds.count,
+                "solved": seeds.count,
+                "seeds": seeds.map(String.init),
+                "failed": [] as [String],
+            ])
+        }
+        // 기존 문서의 다른 변형은 보존하고 이번에 다시 만든 변형만 교체한다.
+        let url = URL(fileURLWithPath: outputPath)
+        var byVariant: [String: [String: Any]] = [:]
+        if let data = try? Data(contentsOf: url),
+           let existing = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            for entry in existing {
+                if let name = entry["variant"] as? String { byVariant[name] = entry }
+            }
+        }
+        for entry in results {
+            if let name = entry["variant"] as? String { byVariant[name] = entry }
+        }
+        let merged = VerifiedSeedVariant.allCases.compactMap { byVariant[$0.rawValue] }
+        if let data = try? JSONSerialization.data(withJSONObject: merged,
+                                                  options: [.prettyPrinted, .sortedKeys]) {
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try? data.write(to: url)
+        }
+        let total = Date().timeIntervalSince(begin)
+        print("RESULT — \(results.count - failed)/\(results.count) variants reached \(count) "
+            + "in \(String(format: "%.1fs", total)), incomplete \(failed)")
+        return failed == 0 ? 0 : 1
     }
 
     // MARK: 퍼즐 재생 감사

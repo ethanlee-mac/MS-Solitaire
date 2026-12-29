@@ -310,7 +310,9 @@ enum CollectionCatalog {
                                  unlockLevel: 1,
                                  challenges: challenges)
             } + mixedSpecs.map { spec in
-            let offset = ContentBook.shared.pick("mix|\(spec.id)", count: 5)
+            // 회전 시작점은 6게임 전체에서 고르게 뽑는다(5로 나누면 첫 게임이 편향된다).
+            let offset = ContentBook.shared.pick("mix|\(spec.id)",
+                                                 count: GameKind.allCases.count)
             let challenges = (0..<5).map { index -> CollectionChallengeDef in
                 let kind = GameKind.allCases[(offset + index) % GameKind.allCases.count]
                 let tier = min(3, spec.tier + (index >= 3 ? 1 : 0))

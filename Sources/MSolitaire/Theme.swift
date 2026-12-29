@@ -13,6 +13,8 @@ enum Metrics {
     static let bottomBar: CGFloat = 56
     static let windowW: CGFloat = 1080
     static let windowH: CGFloat = 760
+    static let windowMinW: CGFloat = 960
+    static let windowMinH: CGFloat = 680
     static var boardH: CGFloat { windowH - topBar - bottomBar }
     static var cardSize: CGSize { CGSize(width: cardW, height: cardH) }
 

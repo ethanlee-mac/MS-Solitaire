@@ -6,18 +6,26 @@ import MSolitaireKit
 // MARK: - 날짜
 
 enum DailyClock {
-    /// 로컬 달력 기준 `yyyy-MM-dd`.
-    static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
+    /// 콘텐츠 키(일일·주간·시즌)는 기기 시간대와 무관하게 같은 날짜가 되도록 UTC 고정 달력을 쓴다.
+    static let contentCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? TimeZone(identifier: "UTC")!
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        return calendar
+    }()
+
+    /// UTC 고정 달력 기준 `yyyy-MM-dd`.
+    static func dayKey(for date: Date, calendar: Calendar = DailyClock.contentCalendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d",
                       parts.year ?? 1970, parts.month ?? 1, parts.day ?? 1)
     }
 
-    static func todayKey(calendar: Calendar = .current) -> String {
+    static func todayKey(calendar: Calendar = DailyClock.contentCalendar) -> String {
         dayKey(for: Date(), calendar: calendar)
     }
 
-    static func date(from day: String, calendar: Calendar = .current) -> Date? {
+    static func date(from day: String, calendar: Calendar = DailyClock.contentCalendar) -> Date? {
         let numbers = day.split(separator: "-").compactMap { Int($0) }
         guard numbers.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: numbers[0],
@@ -25,7 +33,7 @@ enum DailyClock {
                                                   day: numbers[2]))
     }
 
-    static func offset(_ day: String, by days: Int, calendar: Calendar = .current) -> String {
+    static func offset(_ day: String, by days: Int, calendar: Calendar = DailyClock.contentCalendar) -> String {
         guard let date = date(from: day, calendar: calendar),
               let moved = calendar.date(byAdding: .day, value: days, to: date) else {
             return day
@@ -34,7 +42,7 @@ enum DailyClock {
     }
 
     /// 1970-01-01 이후 지난 날짜 수. 게임·이벤트 종류를 돌리는 데 쓴다.
-    static func dayOrdinal(_ day: String, calendar: Calendar = .current) -> Int {
+    static func dayOrdinal(_ day: String, calendar: Calendar = DailyClock.contentCalendar) -> Int {
         guard let date = date(from: day, calendar: calendar) else { return 0 }
         return calendar.dateComponents([.day],
                                        from: Date(timeIntervalSince1970: 0),
@@ -42,7 +50,7 @@ enum DailyClock {
     }
 
     static func recentDays(endingOn day: String, count: Int,
-                           calendar: Calendar = .current) -> [String] {
+                           calendar: Calendar = DailyClock.contentCalendar) -> [String] {
         (0..<count).reversed().map { offset(day, by: -$0, calendar: calendar) }
     }
 
@@ -53,7 +61,7 @@ enum DailyClock {
     // MARK: 달력 이동
 
     /// 해당 날짜가 속한 달의 1일.
-    static func startOfMonth(_ day: String, calendar: Calendar = .current) -> String {
+    static func startOfMonth(_ day: String, calendar: Calendar = DailyClock.contentCalendar) -> String {
         guard let date = date(from: day, calendar: calendar),
               let interval = calendar.dateInterval(of: .month, for: date) else { return day }
         return dayKey(for: interval.start, calendar: calendar)
@@ -61,7 +69,7 @@ enum DailyClock {
 
     /// 달 단위 이동. 결과는 이동한 달의 1일이다.
     static func addMonths(_ day: String, by months: Int,
-                          calendar: Calendar = .current) -> String {
+                          calendar: Calendar = DailyClock.contentCalendar) -> String {
         guard let date = date(from: day, calendar: calendar),
               let moved = calendar.date(byAdding: .month, value: months, to: date) else {
             return day
@@ -70,7 +78,7 @@ enum DailyClock {
     }
 
     /// 해당 달의 모든 날짜(1일…말일).
-    static func days(inMonthOf day: String, calendar: Calendar = .current) -> [String] {
+    static func days(inMonthOf day: String, calendar: Calendar = DailyClock.contentCalendar) -> [String] {
         guard let date = date(from: day, calendar: calendar),
               let range = calendar.range(of: .day, in: .month, for: date) else { return [] }
         let first = startOfMonth(day, calendar: calendar)
@@ -78,14 +86,14 @@ enum DailyClock {
     }
 
     /// 월요일=0 … 일요일=6.
-    static func weekdayIndex(_ day: String, calendar: Calendar = .current) -> Int {
+    static func weekdayIndex(_ day: String, calendar: Calendar = DailyClock.contentCalendar) -> Int {
         guard let date = date(from: day, calendar: calendar) else { return 0 }
         return (calendar.component(.weekday, from: date) + 5) % 7
     }
 
     /// 월요일부터 일요일까지의 짧은 요일 이름.
     static func weekdaySymbols(code: String = L10n.shared.code,
-                               calendar: Calendar = .current) -> [String] {
+                               calendar: Calendar = DailyClock.contentCalendar) -> [String] {
         var cal = calendar
         cal.locale = Locale(identifier: code == "ko" ? "ko_KR" : "en_US")
         let symbols = cal.shortWeekdaySymbols
@@ -128,6 +136,8 @@ enum DailyClock {
         if let cached = formatterCache[key] { return cached }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: code == "ko" ? "ko_KR" : "en_US")
+        formatter.calendar = contentCalendar
+        formatter.timeZone = contentCalendar.timeZone
         formatter.dateFormat = format
         formatterCache[key] = formatter
         return formatter
@@ -558,7 +568,7 @@ struct DailyState: Codable, Equatable, Sendable {
     var eventBadgeCount: Int { events.values.filter { $0.stars >= 2 }.count }
 
     func currentStreak(kind: GameKind, endingOn day: String,
-                       calendar: Calendar = .current) -> Int {
+                       calendar: Calendar = DailyClock.contentCalendar) -> Int {
         var count = 0
         var cursor = day
         // 비정상적으로 긴 파일도 무한 루프에 빠지지 않게 상한을 둔다.
@@ -569,7 +579,7 @@ struct DailyState: Codable, Equatable, Sendable {
         return count
     }
 
-    func bestStreak(kind: GameKind, calendar: Calendar = .current) -> Int {
+    func bestStreak(kind: GameKind, calendar: Calendar = DailyClock.contentCalendar) -> Int {
         let days = daily.keys.compactMap { key -> String? in
             let parts = key.split(separator: "|")
             guard parts.count == 2, parts[1] == kind.rawValue else { return nil }
@@ -591,13 +601,13 @@ struct DailyState: Codable, Equatable, Sendable {
         return best
     }
 
-    func bestStreakAny(calendar: Calendar = .current) -> Int {
+    func bestStreakAny(calendar: Calendar = DailyClock.contentCalendar) -> Int {
         GameKind.allCases.map { bestStreak(kind: $0, calendar: calendar) }.max() ?? 0
     }
 
     /// 오늘 아직 안 했어도 어제까지 이어진 연속일수는 살아 있는 것으로 본다.
     func displayStreak(kind: GameKind, today: String,
-                       calendar: Calendar = .current) -> Int {
+                       calendar: Calendar = DailyClock.contentCalendar) -> Int {
         let current = currentStreak(kind: kind, endingOn: today, calendar: calendar)
         if current > 0 { return current }
         let yesterday = DailyClock.offset(today, by: -1, calendar: calendar)
@@ -605,7 +615,7 @@ struct DailyState: Codable, Equatable, Sendable {
     }
 
     func recent(kind: GameKind, days: Int, endingOn day: String,
-                calendar: Calendar = .current) -> [(day: String, result: DailyResult?)] {
+                calendar: Calendar = DailyClock.contentCalendar) -> [(day: String, result: DailyResult?)] {
         DailyClock.recentDays(endingOn: day, count: days, calendar: calendar).map {
             ($0, dailyResult(day: $0, kind: kind))
         }

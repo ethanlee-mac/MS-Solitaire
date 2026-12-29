@@ -42,6 +42,7 @@
 "menu.new" = "New Game";
 "menu.restart" = "Restart Deal";
 "menu.undo" = "Undo";
+"menu.redo" = "Redo";
 "menu.hint" = "Hint";
 "menu.stats" = "Statistics…";
 "menu.settings" = "Settings…";
@@ -72,6 +73,7 @@
 "msg.spider.empty" = "Fill every column before dealing.";
 "msg.invalid" = "That move is not allowed.";
 "msg.undo.empty" = "Nothing to undo.";
+"msg.redo.empty" = "Nothing to redo.";
 "msg.pyramid.pair" = "Those cards do not add up to 13.";
 "msg.tripeaks.invalid" = "That card is not one rank away.";
 "msg.won" = "You won!";
@@ -115,7 +117,7 @@
 "settings.play" = "Play";
 "settings.automove" = "Auto-move";
 "settings.autofinish" = "Auto-clear when the deal is won";
-"settings.play.note" = "Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon) automatically.";
+"settings.play.note" = "Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon) automatically. Spider, Pyramid, and TriPeaks have no auto-move or auto-clear.";
 "settings.appearance" = "Appearance";
 "settings.table" = "Table";
 "settings.cardback" = "Card back";
@@ -156,6 +158,7 @@
 "stats.difficulty.empty" = "Finish a game to start difficulty records.";
 "stats.difficulty.line" = "%d/%d · %@";
 "stats.legacy" = "%d earlier games are counted in the totals only.";
+"stats.legacy.note" = "Earlier games had no difficulty split; their best score and time are kept where identifiable.";
 "stats.legacy.row" = "Earlier games";
 "variant.klondike.1" = "Draw 1";
 "variant.klondike.3" = "Draw 3";
@@ -185,7 +188,7 @@
 "help.auto.body" = "Both are on by default in Settings > Play. Auto-move sends safe cards to the foundations in Klondike, FreeCell, and Yukon. Auto-clear finishes a winnable endgame (including tableau rearrangements in Yukon) automatically.";
 "help.adventure.title" = "Adventure: weekly, season, album, puzzles";
 "help.adventure.body" = "The weekly expedition is a five-stage relay across all games with two lives; win every stage to open a chest worth 1–3 stars. Each month's daily and weekly stars earn season XP for claimable bonus stars. Every win unlocks one card in the 52-card album. The puzzle lab rotates weekly deals with a stored verified seed and a par move count.";
-"help.shortcuts" = "⌘1–⌘5 switch games · ⌘N new game · ⌘R restart deal · ⌘Z undo · ⇧⌘H hint · ⌘D daily · ⇧⌘S Star Club · ⌘J adventure · ⇧⌘C collections";
+"help.shortcuts" = "⌘1–⌘6 switch games · ⌘N new game · ⌘R restart deal · ⌘Z undo · ⇧⌘Z redo · ⇧⌘H hint · ⇧⌘F auto finish · ⌘D daily · ⇧⌘S Star Club · ⌘J adventure · ⇧⌘C collections";
 "help.github" = "Source code and releases on GitHub";
 
 "action.daily" = "Daily";
@@ -718,3 +721,20 @@
 "play.now.collection" = "Collection";
 "play.now.help" = "Return to your current adventure";
 "play.hub" = "Open adventure hub";
+"menu.autoFinish" = "Auto Finish";
+"msg.autofinish.none" = "No automatic finish is available from this position.";
+"a11y.board.hint" = "Click a card and then its destination, or drag it. Keyboard shortcuts are in the Game menu.";
+"a11y.card.hint" = "Click to select this card, or drag it to another pile.";
+"a11y.card.faceUp" = "%1$@, %2$@ of %3$@";
+"a11y.card.faceDown" = "%1$@, face-down card";
+"a11y.pile.stock" = "Stock";
+"a11y.pile.waste" = "Waste";
+"a11y.pile.foundation" = "Foundation %d";
+"a11y.pile.tableau" = "Tableau %d";
+"a11y.pile.freeCell" = "Free cell %d";
+"a11y.pile.pyramid" = "Pyramid slot %d";
+"a11y.pile.peak" = "Peak slot %d";
+"a11y.rank.ace" = "Ace";
+"a11y.rank.jack" = "Jack";
+"a11y.rank.queen" = "Queen";
+"a11y.rank.king" = "King";

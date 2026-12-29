@@ -28,6 +28,7 @@ struct MSolitaireApp: App {
         if args.contains("--audit-collections") || args.contains("--audit-probe")
             || args.contains("--audit-puzzles") || args.contains("--audit-goals")
             || args.contains("--audit-verified")
+            || args.contains("--regenerate-verified")
             || args.contains("--solve-one") || args.contains("--print-deal")
             || args.contains("--scan") || args.contains("--layout-scan")
             || args.contains("--list-challenges") {
@@ -65,22 +66,29 @@ struct GameCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button(L("menu.new")) { controller.requestNewGame() }
-                .keyboardShortcut("n", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.newGame.swiftUIShortcut)
         }
 
         CommandGroup(replacing: .undoRedo) {
             Button(L("menu.undo")) { controller.undo() }
-                .keyboardShortcut("z", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.undo.swiftUIShortcut)
                 .disabled(!controller.canUndo)
+            Button(L("menu.redo")) { controller.redo() }
+                .keyboardShortcut(GameShortcuts.redo.swiftUIShortcut)
+                .disabled(!controller.canRedo)
         }
 
         CommandMenu(L("menu.game")) {
             Button(L("menu.restart")) { controller.requestRestart() }
-                .keyboardShortcut("r", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.restart.swiftUIShortcut)
 
             Button(L("menu.hint")) { controller.showHint() }
-                .keyboardShortcut("h", modifiers: [.command, .shift])
+                .keyboardShortcut(GameShortcuts.hint.swiftUIShortcut)
                 .disabled(controller.status != .playing)
+
+            Button(L("menu.autoFinish")) { controller.requestAutoFinish() }
+                .keyboardShortcut(GameShortcuts.autoFinish.swiftUIShortcut)
+                .disabled(!controller.canRequestAutoFinish)
 
             Divider()
 
@@ -88,7 +96,7 @@ struct GameCommands: Commands {
                 Button("\(L(kind.titleKey)) · \(L(DifficultyScale.titleKey(controller.difficultyTier(for: kind))))") {
                     controller.requestNewGame(kind: kind)
                 }
-                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                .keyboardShortcut(GameShortcuts.switchGameShortcut(at: index).swiftUIShortcut)
             }
 
             if controller.difficultyVariants.count > 1 {
@@ -107,18 +115,29 @@ struct GameCommands: Commands {
             Divider()
 
             Button(L("menu.stats")) { controller.showStats = true }
-                .keyboardShortcut("t", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.stats.swiftUIShortcut)
             Button(L("menu.daily")) { controller.showDaily = true }
-                .keyboardShortcut("d", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.daily.swiftUIShortcut)
             Button(L("menu.starclub")) { controller.showStarClub = true }
-                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .keyboardShortcut(GameShortcuts.starClub.swiftUIShortcut)
             Button(L("menu.collections")) { controller.showCollections = true }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .keyboardShortcut(GameShortcuts.collections.swiftUIShortcut)
             Button(L("menu.adventure")) { controller.openAdventure() }
-                .keyboardShortcut("j", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.adventure.swiftUIShortcut)
             Button(L("menu.settings")) { controller.showSettings = true }
-                .keyboardShortcut(",", modifiers: .command)
+                .keyboardShortcut(GameShortcuts.settings.swiftUIShortcut)
             Button(L("menu.help")) { controller.showHelp = true }
         }
+    }
+}
+
+private extension GameShortcut {
+    var swiftUIShortcut: KeyboardShortcut {
+        var result: EventModifiers = []
+        if modifiers.contains(.command) { result.insert(.command) }
+        if modifiers.contains(.shift) { result.insert(.shift) }
+        if modifiers.contains(.option) { result.insert(.option) }
+        if modifiers.contains(.control) { result.insert(.control) }
+        return KeyboardShortcut(KeyEquivalent(key), modifiers: result)
     }
 }

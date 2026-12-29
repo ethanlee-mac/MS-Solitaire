@@ -90,9 +90,11 @@ Weekly, season, album, and puzzle stars all count toward the Star Club.
 ## Quality of Life
 
 Restart the same deal without reshuffling (⌘R), return straight to the collection or daily list you
-came from, auto-move safe cards to the foundations, and auto-clear a winnable endgame (Yukon
-rearranges tableau cards to finish). Both auto options are on by default and can be turned off in
-**Settings > Play**.
+came from, undo/redo up to 50 steps (⌘Z / ⇧⌘Z), auto-move safe cards to the foundations, and
+auto-clear a winnable endgame (Yukon rearranges tableau cards to finish). Both auto options are on by
+default and can be turned off in **Settings > Play**; **Auto Finish (⇧⌘F)** runs it once on demand.
+The window resizes from 960×680 upward with the board scaled uniformly (up to 1.5×), and cards, piles,
+and controls expose localized VoiceOver labels and hints.
 
 ## Build
 
@@ -108,6 +110,14 @@ rearranges tableau cards to finish). Both auto options are on by default and can
 Requires macOS 14+ and Xcode command line tools.
 
 ## Status
+
+v1.0.0 — verified seed pools of 50+ deals for every game variant (including four-suit Spider), a resizable
+window (minimum 960×680, uniform board scaling up to 1.5×, default 1080×760), localized VoiceOver card/board
+labels and hints, and a single keyboard-shortcut map (⌘1–⌘6 game switch, ⇧⌘Z redo, ⇧⌘F auto finish). Also
+includes 50-step undo with redo and `lastMove` restoration, immediate `content.json` reset flush with retry,
+UTC content-key dates, legacy best-score/time preservation, consolidated atomic `saveAll()`, and manual auto
+finish. Rules tests 57/57, headless self-test 1328/1328, 56 reference screenshots (`--bench`: Spider 104-card
+board 2.66ms, memory 70.4MB).
 
 v0.9.4 — random content seeds with immutable saves: every deal, daily challenge, event, treasure, mission,
 twist, collection, weekly expedition, album order, puzzle, and daily climb is generated once from a random
@@ -182,7 +192,7 @@ a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
 the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
-The app is installed at `~/Applications/MS-Solitaire.app` (v0.9.4, build 43).
+The app is installed at `~/Applications/MS-Solitaire.app` (v1.0.0, build 44).
 
 ## Install
 

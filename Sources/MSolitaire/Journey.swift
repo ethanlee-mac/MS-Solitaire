@@ -10,12 +10,14 @@ import MSolitaireKit
 
 enum WeekClock {
     /// 해당 날짜가 속한 주의 월요일.
-    static func start(day: String, calendar: Calendar = .current) -> String {
+    static func start(day: String,
+                      calendar: Calendar = DailyClock.contentCalendar) -> String {
         DailyClock.offset(day, by: -DailyClock.weekdayIndex(day, calendar: calendar),
                           calendar: calendar)
     }
 
-    static func end(start weekStart: String, calendar: Calendar = .current) -> String {
+    static func end(start weekStart: String,
+                    calendar: Calendar = DailyClock.contentCalendar) -> String {
         DailyClock.offset(weekStart, by: 6, calendar: calendar)
     }
 
@@ -29,6 +31,8 @@ enum WeekClock {
         let end = end(start: weekStart)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: code == "ko" ? "ko_KR" : "en_US")
+        formatter.calendar = DailyClock.contentCalendar
+        formatter.timeZone = DailyClock.contentCalendar.timeZone
         formatter.dateFormat = code == "ko" ? "M월 d일" : "MMM d"
         guard let from = DailyClock.date(from: weekStart),
               let to = DailyClock.date(from: end) else { return weekStart }

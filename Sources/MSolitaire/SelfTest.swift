@@ -74,6 +74,16 @@ enum SelfTest {
             }
         }
 
+        // 창 크기 조절 표본: 최소·확대 창에서 판이 비율을 지키고 가운데 놓인다.
+        controller.newGame(kind: .klondike)
+        controller.settings.table = "green"
+        controller.settings.back = "lattice"
+        for (label, width, height) in [("min-960x680", CGFloat(960), CGFloat(680)),
+                                       ("wide-1440x900", CGFloat(1440), CGFloat(900))] {
+            emit("resize-\(label)", RootView(controller: controller)
+                    .frame(width: width, height: height))
+        }
+
         // 스파이더 런 선택: 선택 테두리가 카드마다 겹쳐 그려지지 않고 런 전체를
         // 한 번에 감싸는지 눈으로 확인하는 표본(K·Q 위, J~8 선택).
         controller.newGame(kind: .spider)
@@ -574,6 +584,9 @@ enum SelfTest {
         checkGameDifficulty()
         checkSound()
         checkLayouts()
+        checkResizableWindow()
+        checkAccessibility()
+        checkShortcuts()
         checkSheetSizing()
         checkHitTest()
         checkFactory()
@@ -587,11 +600,13 @@ enum SelfTest {
         checkUndo()
         checkLossUndo()
         checkSaveRestore()
+        checkSaveAll()
         checkConfirmFlow()
         checkDifficultySwitch()
         checkWinFlow()
         checkStatsModel()
         checkChallenges()
+        checkContentClock()
         checkVerifiedSeeds()
         checkStarClub()
         checkAchievements()
@@ -947,6 +962,120 @@ enum SelfTest {
         }
     }
 
+    /// 창 크기 조절: 최소 960×680·기본 1080×760·확대에서 판이 비율을 지켜 들어간다.
+    private static func checkResizableWindow() {
+        expect(Metrics.windowW == 1080 && Metrics.windowH == 760,
+               "기본 창 크기 1080×760 유지")
+        expect(Metrics.windowMinW == 960 && Metrics.windowMinH == 680,
+               "최소 창 크기 960×680")
+        let game = GameFactory.make(kind: .spider, seed: 2026)
+        let layout = BoardLayout.make(game: game, kind: .spider)
+        let chrome = Metrics.topBar + Metrics.bottomBar
+        let sizes: [(String, CGSize)] = [
+            ("최소", CGSize(width: Metrics.windowMinW, height: Metrics.windowMinH - chrome)),
+            ("기본", CGSize(width: Metrics.windowW, height: Metrics.windowH - chrome)),
+            ("확대", CGSize(width: 1500, height: 1100 - chrome)),
+            ("초대형", CGSize(width: 3000, height: 1800)),
+        ]
+        var scales: [CGFloat] = []
+        for (name, size) in sizes {
+            let viewport = BoardViewport.fit(size: size)
+            expect(viewport.scale > 0 && viewport.scale <= BoardViewport.maxScale + 0.001,
+                   "\(name) 판 배율 유효", "\(viewport.scale)")
+            let design = CGRect(x: 0, y: 0, width: BoardLayout.designWidth,
+                                height: BoardLayout.designHeight)
+            let view = viewport.viewRect(design)
+            expect(view.minX >= -0.5 && view.minY >= -0.5
+                   && view.maxX <= size.width + 0.5 && view.maxY <= size.height + 0.5,
+                   "\(name) 판이 창 안에 맞음", "\(view) / \(size)")
+            let cardsInside = layout.cards.allSatisfy { spot in
+                let mapped = viewport.viewRect(spot.rect)
+                return mapped.minX >= view.minX - 0.5 && mapped.maxX <= view.maxX + 0.5
+                    && mapped.minY >= view.minY - 0.5 && mapped.maxY <= view.maxY + 0.5
+            }
+            expect(cardsInside, "\(name) 카드가 판 안에 있음")
+            let probe = CGPoint(x: 432, y: 321)
+            let back = viewport.logicalPoint(viewport.viewPoint(probe))
+            expect(abs(back.x - probe.x) < 0.001 && abs(back.y - probe.y) < 0.001,
+                   "\(name) 화면·논리 좌표 왕복")
+            scales.append(viewport.scale)
+        }
+        expect(scales[0] < scales[1] && scales[1] < scales[2] && scales[2] <= scales[3],
+               "창을 키우면 판도 비례해 커짐", "\(scales)")
+        expect(abs(scales[3] - BoardViewport.maxScale) < 0.001,
+               "아주 큰 창은 최대 배율 제한", "\(scales[3])")
+        let capped = BoardViewport.fit(size: sizes[3].1)
+        expect(capped.offset.x > 0 && capped.offset.y > 0,
+               "최대 배율에서 판을 가운데 정렬")
+        let minViewport = BoardViewport.fit(size: sizes[0].1)
+        expect(Metrics.cardW * minViewport.scale >= 64
+               && Metrics.cardH * minViewport.scale >= 90,
+               "최소 창에서도 카드를 읽을 만한 크기",
+               "\(Metrics.cardW * minViewport.scale)×\(Metrics.cardH * minViewport.scale)")
+    }
+
+    /// VoiceOver 문구: 카드·자리·판 라벨과 힌트가 두 언어 모두 비어 있지 않다.
+    private static func checkAccessibility() {
+        let original = L10n.shared.code
+        defer { L10n.shared.set(code: original) }
+        for code in ["en", "ko"] {
+            L10n.shared.set(code: code)
+            let pile = PileID(.tableau, 0)
+            let card = Card(id: 0, suit: .hearts, rank: .queen)
+            let faceUp = AccessibilityText.cardLabel(card: card, pile: pile, faceUp: true)
+            let faceDown = AccessibilityText.cardLabel(card: card, pile: pile, faceUp: false)
+            expect(faceUp.contains(AccessibilityText.pileName(pile))
+                   && faceUp.contains(AccessibilityText.rankName(.queen))
+                   && faceUp.contains(AccessibilityText.suitName(.hearts))
+                   && faceUp != "a11y.card.faceUp",
+                   "\(code) 앞면 카드 접근성 라벨", faceUp)
+            expect(faceDown.contains(AccessibilityText.pileName(pile))
+                   && faceDown != faceUp,
+                   "\(code) 뒷면 카드 접근성 라벨", faceDown)
+            expect(!AccessibilityText.boardHint.isEmpty
+                   && AccessibilityText.boardHint != "a11y.board.hint",
+                   "\(code) 판 접근성 힌트", AccessibilityText.boardHint)
+            expect(!AccessibilityText.cardHint.isEmpty
+                   && AccessibilityText.cardHint != "a11y.card.hint",
+                   "\(code) 카드 접근성 힌트")
+            for pileKind in PileKind.allCases {
+                let name = AccessibilityText.pileName(PileID(pileKind, 0))
+                expect(!name.isEmpty && !name.hasPrefix("a11y."),
+                       "\(code) 자리 이름 \(pileKind.rawValue)", name)
+            }
+            for rank in [Rank.ace, .jack, .queen, .king] {
+                let name = AccessibilityText.rankName(rank)
+                expect(!name.isEmpty && !name.hasPrefix("a11y."),
+                       "\(code) 랭크 이름 \(rank.label)", name)
+            }
+        }
+        L10n.shared.set(code: original)
+    }
+
+    /// 키보드 단축키 매핑: 모든 동작에 단축키가 있고 조합이 겹치지 않는다.
+    private static func checkShortcuts() {
+        let all = GameShortcuts.all
+        let displays = all.map(\.display)
+        expect(Set(displays).count == displays.count, "단축키 조합 중복 없음",
+               displays.joined(separator: " "))
+        for action in ShortcutAction.allCases where action != .switchGame {
+            expect(GameShortcuts.menu.contains { $0.action == action },
+                   "메뉴 동작 단축키 \(action.rawValue)")
+        }
+        expect(GameShortcuts.undo.display == "⌘Z", "실행 취소 단축키")
+        expect(GameShortcuts.redo.display == "⇧⌘Z", "다시 실행 단축키")
+        expect(GameShortcuts.newGame.display == "⌘N", "새 게임 단축키")
+        expect(GameShortcuts.hint.display == "⇧⌘H", "힌트 단축키")
+        expect(GameShortcuts.autoFinish.display == "⇧⌘F", "자동 완성 단축키")
+        expect(GameShortcuts.switchGameShortcuts.count == GameKind.allCases.count,
+               "게임 전환 단축키가 게임 수와 같음")
+        for (index, kind) in GameKind.allCases.enumerated() {
+            let shortcut = GameShortcuts.switchGameShortcut(at: index)
+            expect(shortcut.key == Character("\(index + 1)"),
+                   "\(kind.rawValue) 전환 단축키 ⌘\(index + 1)")
+        }
+    }
+
     private static func checkSheetSizing() {
         expect(Metrics.sheetHeight(720, available: 900) == 720,
                "넉넉하면 원래 높이 유지")
@@ -1256,6 +1385,58 @@ enum SelfTest {
         controller.undo()
         expect(controller.game.pile(stock).count == before, "실행 취소 후 원상 복구")
         expect(!controller.canUndo, "더 취소할 것이 없음")
+
+        // Redo: 되돌린 이동을 다시 실행하고, 새 이동을 두면 Redo 스택이 비워진다.
+        let redoController = GameController()
+        redoController.newGame(kind: .freeCell)
+        clear(redoController.game)
+        put(redoController.game, .tableau, 0, [card(.king, .spades)])
+        redoController.bump()
+        redoController.move(from: PileID(.tableau, 0), index: 0, to: PileID(.tableau, 1))
+        let firstMove = redoController.game.lastMove
+        expect(redoController.game.pile(PileID(.tableau, 1)).count == 1,
+               "이동 뒤 카드 위치")
+        redoController.move(from: PileID(.tableau, 1), index: 0, to: PileID(.tableau, 2))
+        let secondMove = redoController.game.lastMove
+        expect(firstMove != nil && secondMove != nil && firstMove != secondMove,
+               "이동마다 lastMove 기록")
+        expect(redoController.game.lastMove == secondMove, "최근 이동 기록")
+        redoController.undo()
+        expect(redoController.game.pile(PileID(.tableau, 1)).count == 1,
+               "실행 취소로 이전 열로 복귀")
+        expect(redoController.canRedo, "실행 취소 뒤 다시 실행 가능")
+        expect(redoController.game.lastMove == firstMove,
+               "실행 취소 뒤 직전 이동 기록 복원")
+        redoController.redo()
+        expect(redoController.game.pile(PileID(.tableau, 2)).count == 1,
+               "다시 실행으로 원래 열로 복귀")
+        expect(!redoController.canRedo, "다시 실행 뒤 남은 Redo 없음")
+        expect(redoController.game.lastMove == secondMove,
+               "다시 실행 뒤 직전 이동 기록 복원")
+        redoController.undo()
+        redoController.move(from: PileID(.tableau, 1), index: 0, to: PileID(.tableau, 3))
+        expect(!redoController.canRedo, "새 이동을 두면 Redo 스택 비움")
+
+        // 실행 취소 깊이 상한 50.
+        let capped = GameController()
+        capped.newGame(kind: .freeCell)
+        clear(capped.game)
+        put(capped.game, .tableau, 0, [card(.king, .spades)])
+        capped.bump()
+        for step in 0..<60 {
+            let from = step % 2 == 0 ? 0 : 1
+            let to = step % 2 == 0 ? 1 : 0
+            capped.move(from: PileID(.tableau, from), index: 0,
+                        to: PileID(.tableau, to))
+        }
+        expect(capped.game.pile(PileID(.tableau, 0)).count == 1,
+               "60회 왕복 이동 뒤 위치")
+        var undoCount = 0
+        while capped.canUndo && undoCount < 100 {
+            capped.undo()
+            undoCount += 1
+        }
+        expect(undoCount == 50, "실행 취소 상한 50", "\(undoCount)")
     }
 
     private static func checkLossUndo() {
@@ -1294,6 +1475,44 @@ enum SelfTest {
                "패널을 닫으면 패배 기록")
         expect(!controller.showLost, "패배 패널 닫힘")
         expect(!controller.canUndo, "확정된 패배는 실행 취소 불가")
+    }
+
+    /// 통합 저장 경로(saveAll): 쓰기 실패 시 스냅숏을 유지하고 다음 저장에서 다시 쓰며,
+    /// 성공하면 변경 상태를 모두 파일로 반영한다.
+    private static func checkSaveAll() {
+        guard let mainDir = GameController.dataDirectoryOverride else {
+            expect(false, "통합 저장 검사 폴더 준비")
+            return
+        }
+        let root = mainDir.appendingPathComponent("saveall-\(UUID().uuidString)", isDirectory: true)
+        let good = root.appendingPathComponent("good", isDirectory: true)
+        let blocker = root.appendingPathComponent("blocked", isDirectory: false)
+        try? FileManager.default.createDirectory(at: good, withIntermediateDirectories: true)
+        try? Data("x".utf8).write(to: blocker)
+        defer {
+            GameController.dataDirectoryOverride = mainDir
+            _ = ContentBook.shared.flush(to: mainDir.appendingPathComponent("content.json"))
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let controller = GameController()
+        controller.newGame(kind: .freeCell)
+        GameController.dataDirectoryOverride = blocker
+        controller.settings.table = "violet"
+        controller.saveNow()
+        expect(!FileManager.default.fileExists(atPath: good.appendingPathComponent("settings.json").path),
+               "쓰기 실패 시 설정 파일 미생성")
+        GameController.dataDirectoryOverride = good
+        controller.saveNow()
+        if let data = try? Data(contentsOf: good.appendingPathComponent("settings.json")),
+           let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            expect(decoded.table == "violet", "실패 뒤 재저장이 변경 설정을 반영")
+        } else {
+            expect(false, "통합 저장 settings.json 읽기")
+        }
+        expect(FileManager.default.fileExists(atPath: good.appendingPathComponent("save.json").path)
+               && FileManager.default.fileExists(atPath: good.appendingPathComponent("content.json").path),
+               "통합 저장이 판·콘텐츠 파일도 함께 기록")
     }
 
     private static func checkSaveRestore() {
@@ -1516,12 +1735,20 @@ enum SelfTest {
             expect(decoded.legacyStat(.klondike)?.played == 4
                    && decoded.legacyStat(.klondike)?.won == 3,
                    "예전 기록 난이도 미상 행")
+            expect(decoded.legacyStat(.klondike)?.bestScore == 900
+                   && decoded.legacyStat(.klondike)?.bestTime == 80,
+                   "예전 최고 점수·최단 시간 보존",
+                   "\(decoded.legacyStat(.klondike)?.bestScore ?? -1)/\(decoded.legacyStat(.klondike)?.bestTime ?? -1)")
 
             // 예전 기록이 있는 파일에 새 판을 더하면 합계만 늘고, 예전 기록은 그대로 남는다.
             var migrated = decoded
-            migrated.recordWin(.klondike, options: drawThree, score: 700, time: 70)
+            migrated.recordWin(.klondike, options: drawThree, score: 700, time: 90)
             expect(migrated.stat(.klondike).played == 5, "예전 기록+새 판 합계")
             expect(migrated.legacyStat(.klondike)?.played == 4, "새 판을 더해도 예전 기록 유지")
+            expect(migrated.legacyStat(.klondike)?.bestScore == 900
+                   && migrated.legacyStat(.klondike)?.bestTime == 80,
+                   "새 판이 더 낮으면 예전 최고 기록 유지",
+                   "\(migrated.legacyStat(.klondike)?.bestScore ?? -1)/\(migrated.legacyStat(.klondike)?.bestTime ?? -1)")
             expect(migrated.variantStat(.klondike, options: drawThree).won == 1,
                    "새 판은 3장 난이도에 기록")
         } else {
@@ -1547,7 +1774,7 @@ enum SelfTest {
     private static func checkVerifiedSeeds() {
         for variant in VerifiedSeedVariant.allCases {
             let pool = VerifiedSeeds.pool(for: variant)
-            expect(!pool.isEmpty, "검증 시드 풀 비어 있지 않음", variant.rawValue)
+            expect(pool.count >= 50, "검증 시드 풀 50개 이상", "\(variant.rawValue) \(pool.count)")
             expect(Set(pool).count == pool.count, "검증 시드 중복 없음", variant.rawValue)
             expect(pool.contains(VerifiedSeeds.seed(for: variant,
                                                    index: UInt64(pool.count))),
@@ -1589,6 +1816,42 @@ enum SelfTest {
             }
         }
         expect(climbOK, "무한 등반은 검증 시드 풀 사용")
+    }
+
+    /// 콘텐츠 키 날짜는 기기 시간대와 무관하게 UTC 고정 달력을 쓴다.
+    private static func checkContentClock() {
+        let iso = ISO8601DateFormatter()
+        guard let edge = iso.date(from: "2026-03-15T23:30:00Z") else {
+            expect(false, "UTC 경계 시각 준비")
+            return
+        }
+        var seoul = Calendar(identifier: .gregorian)
+        seoul.timeZone = TimeZone(identifier: "Asia/Seoul") ?? TimeZone(secondsFromGMT: 9 * 3600)!
+        expect(DailyClock.dayKey(for: edge) == "2026-03-15",
+               "UTC 자정 전은 같은 UTC 날짜")
+        expect(DailyClock.dayKey(for: edge, calendar: seoul) == "2026-03-16",
+               "서울 달력은 같은 순간이 다음 날")
+        expect(DailyClock.date(from: "2026-03-15").map { DailyClock.dayKey(for: $0) } == "2026-03-15",
+               "날짜 문자열 왕복이 UTC 기준")
+        // 2026-03-15(일) 23:30 UTC = 서울 2026-03-16(월) 08:30 → 주 시작이 하루 아니라 일주일 다르다.
+        expect(WeekClock.start(day: DailyClock.dayKey(for: edge)) == "2026-03-09",
+               "주간 키도 UTC 기준")
+        expect(WeekClock.start(day: DailyClock.dayKey(for: edge, calendar: seoul),
+                               calendar: seoul) == "2026-03-16",
+               "로컬 달력을 쓰면 주 경계가 달라짐(비교)")
+        expect(WeekClock.end(start: "2026-03-09") == "2026-03-15", "주간 끝은 일요일")
+        expect(WeekClock.rangeDisplay(start: "2026-03-09", code: "en").contains("Mar 9"),
+               "주간 표시는 고정 달력")
+        // 예전 로컬 키로 저장된 일일 기록은 같은 날짜 문자열 키 그대로 남아 읽힌다.
+        var legacy = DailyState()
+        legacy.recordDaily(day: "2026-03-15", kind: .klondike, result: result(stars: 2))
+        if let data = try? JSONEncoder().encode(legacy),
+           let loaded = try? JSONDecoder().decode(DailyState.self, from: data) {
+            expect(loaded.dailyResult(day: "2026-03-15", kind: .klondike)?.stars == 2,
+                   "기존 일일 기록 키 호환")
+        } else {
+            expect(false, "일일 기록 인코딩")
+        }
     }
 
     private static func checkChallenges() {
@@ -2342,6 +2605,75 @@ enum SelfTest {
         yukonCloser.bump()
         yukonCloser.autoFinishIfPossible()
         expect(yukonCloser.game.status == .won, "유콘 종반 자동 완성")
+
+        // 설정 자동 클리어: 켜짐은 이동 뒤 자동 완성, 꺼짐은 같은 국면에서도 멈춤.
+        func makeNearWin() -> GameController {
+            let c = GameController()
+            c.newGame(kind: .freeCell)
+            c.settings.autoMoveEnabled = false
+            clear(c.game)
+            for (index, suit) in [Suit.clubs, .diamonds, .hearts].enumerated() {
+                put(c.game, .foundation, index, Rank.allCases.map { card($0, suit) })
+            }
+            put(c.game, .foundation, 3,
+                Rank.allCases.dropLast().map { card($0, .spades) })
+            put(c.game, .freeCell, 0, [card(.king, .spades)])
+            put(c.game, .tableau, 0, [card(.king, .hearts)])
+            c.bump()
+            return c
+        }
+        let finishOff = makeNearWin()
+        finishOff.settings.autoFinishEnabled = false
+        finishOff.move(from: PileID(.tableau, 0), index: 0, to: PileID(.tableau, 1))
+        expect(finishOff.game.status == .playing,
+               "자동 클리어 꺼짐: 이길 수 있어도 자동 완성하지 않음")
+        expect(finishOff.game.pile(PileID(.freeCell, 0)).count == 1,
+               "자동 클리어 꺼짐: 마지막 카드 그대로")
+        let finishOn = makeNearWin()
+        finishOn.settings.autoFinishEnabled = true
+        finishOn.move(from: PileID(.tableau, 0), index: 0, to: PileID(.tableau, 1))
+        expect(finishOn.game.status == .won,
+               "자동 클리어 켜짐: 이동 뒤 자동 완성")
+        expect(finishOn.game.topCard(PileID(.foundation, 3))?.rank == .king,
+               "자동 클리어 켜짐: 마지막 카드까지 올림")
+
+        // 수동 자동 완성(⇧⌘F): 설정과 무관하게 요청할 수 있고, 끝낼 수 없으면 안내만 한다.
+        let manual = makeNearWin()
+        manual.settings.autoFinishEnabled = false
+        expect(manual.canRequestAutoFinish, "수동 자동 완성 가능 상태")
+        manual.requestAutoFinish()
+        expect(manual.game.status == .won, "설정 꺼짐: 수동 자동 완성으로 승리")
+        expect(manual.game.topCard(PileID(.foundation, 3))?.rank == .king,
+               "설정 꺼짐: 수동 자동 완성이 마지막 카드까지 올림")
+        let notReady = GameController()
+        notReady.newGame(kind: .freeCell)
+        expect(notReady.canRequestAutoFinish, "프리셀 진행 중 수동 자동 완성 요청 가능")
+        notReady.requestAutoFinish()
+        expect(notReady.game.status == .playing
+               && notReady.message == L("msg.autofinish.none"),
+               "끝낼 수 없으면 자동 완성 안내만", notReady.message ?? "nil")
+        let unsupported = GameController()
+        unsupported.newGame(kind: .spider)
+        expect(!unsupported.canRequestAutoFinish, "스파이더는 수동 자동 완성 비대상")
+        unsupported.requestAutoFinish()
+        expect(unsupported.game.status == .playing
+               && unsupported.message == L("msg.autofinish.none"),
+               "비대상 게임은 자동 완성 안내만")
+
+        // 스파이더·피라미드·트라이픽스는 자동 이동·자동 클리어 비대상이다.
+        for kind in [GameKind.spider, .pyramid, .triPeaks] {
+            let nonTarget = GameController()
+            nonTarget.newGame(kind: kind)
+            nonTarget.settings.autoMoveEnabled = true
+            nonTarget.settings.autoFinishEnabled = true
+            let before = nonTarget.game.snapshot()
+            nonTarget.autoMoveSafeCards()
+            nonTarget.autoFinishIfPossible()
+            expect(nonTarget.game.status == .playing
+                   && nonTarget.game.moves == before.moves
+                   && nonTarget.game.piles == before.piles,
+                   "자동 기능 비대상 게임 무변화", kind.rawValue)
+        }
     }
 
     private static func checkClock() {
@@ -2749,6 +3081,14 @@ enum SelfTest {
             expect(false, "스파이더 컬렉션 조회")
         }
 
+        let mixedConsecutive = CollectionCatalog.mixedCollections.allSatisfy { collection in
+            let indices = collection.challenges.compactMap {
+                GameKind.allCases.firstIndex(of: $0.kind)
+            }
+            guard indices.count == 5, Set(indices).count == 5 else { return false }
+            return (0..<4).allSatisfy { indices[$0 + 1] == (indices[$0] + 1) % 6 }
+        }
+        expect(mixedConsecutive, "혼합 컬렉션은 6게임을 순환하며 5게임 연속 배치")
         if let classic = CollectionCatalog.collection(id: "mixed.classic") {
             let kinds = Set(classic.challenges.map(\.kind))
             expect(kinds.count == 5, "혼합 컬렉션은 5게임", "\(kinds.count)")
@@ -3939,6 +4279,104 @@ enum SelfTest {
         expect(!namesC.contains("content.json")
                && namesC.contains { $0.hasPrefix("content.json.corrupt-") },
                "손상 content.json 원본 보존", "\(namesC.sorted())")
+
+        // reset()은 메모리만 비우지 않고 빈 원장을 디스크에 즉시 반영한다.
+        expect(book.bind(to: urlA) == nil && book.snapshot() == snapshot,
+               "reset 검사용 원장 다시 열기")
+        book.reset()
+        expect(book.seedCount == 0 && !book.isDirty, "reset 후 원장 비움")
+        if let data = try? Data(contentsOf: urlA),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk.isEmpty, "reset 즉시 content.json에 빈 원장 기록")
+        } else {
+            expect(false, "reset 후 content.json 읽기")
+        }
+        let afterReset = DailyChallenge.make(day: day, kind: .klondike)
+        expect(afterReset.seed != daily.seed && book.seedCount > 0,
+               "reset 뒤 콘텐츠는 새 랜덤 시드")
+        if let data = try? Data(contentsOf: urlA),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk == book.snapshot(), "reset 뒤 새 콘텐츠 저장")
+        } else {
+            expect(false, "reset 뒤 재생성 content.json 읽기")
+        }
+
+        // transaction이 중간에 던져도 만든 키는 유지·flush되고, 다음 접근에서 이어 만든다.
+        final class IntentionalError: Error {}
+        do {
+            try book.transaction {
+                _ = book.seed("retry|first")
+                throw IntentionalError()
+            }
+            expect(false, "transaction 오류 전파")
+        } catch is IntentionalError {
+            expect(book.existingSeed("retry|first") != nil,
+                   "transaction 중단 뒤에도 생성 키 유지")
+        } catch {
+            expect(false, "transaction 오류 종류", "\(error)")
+        }
+        let retrySeed = book.seed("retry|second")
+        expect(book.existingSeed("retry|second") == retrySeed,
+               "중단된 transaction 뒤 다음 키 정상 생성")
+        if let data = try? Data(contentsOf: urlA),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk == book.snapshot(), "중단 뒤 flush된 원장 일치")
+        } else {
+            expect(false, "중단 뒤 content.json 읽기")
+        }
+
+        // 중첩 transaction은 바깥이 끝날 때 한 번만 저장한다.
+        // 중단된 prewarm에서 만들지 못한 키는 자리 표시 없이 남아 다음 접근에서 새로 만든다.
+        var nestedValue: UInt64 = 0
+        book.transaction {
+            book.transaction {
+                nestedValue = book.seed("prewarm|nested")
+            }
+            expect(book.existingSeed("prewarm|nested") == nestedValue,
+                   "중첩 transaction 안에서 만든 키 유지")
+        }
+        expect(book.existingSeed("prewarm|missing") == nil,
+               "중단된 prewarm의 미생성 키는 비어 있음")
+        let resumed = book.seed("prewarm|missing")
+        expect(resumed != 0 && book.existingSeed("prewarm|missing") == resumed,
+               "중단된 prewarm 뒤 다음 접근에서 키 재선점")
+        if let data = try? Data(contentsOf: urlA),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk["prewarm|nested"] == nestedValue
+                   && disk["prewarm|missing"] == resumed,
+                   "중첩 transaction·재선점 키 저장")
+        } else {
+            expect(false, "중첩 transaction 뒤 content.json 읽기")
+        }
+
+        // 쓰기 실패 시 dirty를 유지해 다음 flush가 같은 원장을 다시 저장한다.
+        let blocker = dirA.appendingPathComponent("not-a-directory")
+        try? Data("x".utf8).write(to: blocker)
+        let badURL = blocker.appendingPathComponent("content.json")
+        expect(book.bind(to: badURL) == nil, "쓰기 실패 검사용 경로 연결")
+        _ = book.seed("fail|key")
+        expect(book.isDirty, "쓰기 실패 시 dirty 유지")
+        expect(book.flush(to: urlA), "다음 flush에서 저장 재시도")
+        expect(!book.isDirty, "재시도 성공 시 dirty 해제")
+        if let data = try? Data(contentsOf: urlA),
+           let disk = try? JSONDecoder().decode([String: UInt64].self, from: data) {
+            expect(disk["fail|key"] != nil && disk == book.snapshot(),
+                   "재시도 flush가 실패했던 키까지 저장")
+        } else {
+            expect(false, "재시도 flush 뒤 content.json 읽기")
+        }
+
+        // 혼합 컬렉션의 회전 시작점은 6게임 전체에서 고르게 뽑힌다(초기화를 반복하면 모든 게임이 선두에 온다).
+        expect(book.bind(to: urlA) == nil, "컬렉션 분포 검사용 경로 연결")
+        var firstKinds = Set<GameKind>()
+        for _ in 0..<60 {
+            book.reset()
+            if let first = CollectionCatalog.collection(id: "mixed.classic")?.challenges.first {
+                firstKinds.insert(first.kind)
+            }
+        }
+        expect(firstKinds.count == GameKind.allCases.count,
+               "혼합 컬렉션 선두 게임 6종 모두 등장", "\(firstKinds.map(\.rawValue).sorted())")
     }
 
     private static func checkCardFaceBitmap() {
