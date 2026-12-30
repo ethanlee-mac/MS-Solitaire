@@ -200,7 +200,7 @@ a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
 the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
-The app is installed at `~/Applications/MS-Solitaire.app` (v1.1.0, build 45).
+The packaged app installs to `~/Applications/MS-Solitaire.app` (v1.1.0, build 45).
 
 ## Install
 
