@@ -101,6 +101,23 @@ enum Palette {
     static let controlHover = Color.white.opacity(0.18)
     static let controlFG = Color(hex: "#F6F3EA")
     static let controlDisabled = Color(hex: "#7F8C80")
+
+    // 카드 아트 v3(Atelier Modern) 토큰 — `docs/DESIGN.md` §2.
+    static let atelierPaperTop = Color(hex: "#FDFCF9")
+    static let atelierPaper = Color(hex: "#F8F6F0")
+    static let atelierPaperBottom = Color(hex: "#F1EEE6")
+    static let atelierInk = Color(hex: "#1C1F24")
+    static let atelierRed = Color(hex: "#B32635")
+    static let atelierEdge = Color(hex: "#DCD7CB")
+    static let atelierEdgeLight = Color.white.opacity(0.65)
+    static let atelierEdgeShade = Color(hex: "#C9C3B5").opacity(0.45)
+    static let atelierBrass = Color(hex: "#A87825")
+    /// 선택 표시(2pt + 8% 틴트 + 흰 할로). Phase 3에서 적용.
+    static let select = Color(hex: "#A87825")
+    /// 힌트 표시(2.5pt + 10%/22% 틴트 + 점선 화살표). Phase 3에서 적용.
+    static let hint = Color(hex: "#2563EB")
+    /// 드래그 묶음 그림자(1회만, blur 8, y 4). Phase 3에서 적용.
+    static let atelierDragShadow = Color.black.opacity(0.28)
 }
 
 struct TableTheme {
@@ -148,30 +165,30 @@ struct BackTheme {
 }
 
 let backThemes: [String: BackTheme] = [
-    "lattice": BackTheme(titleKey: "back.lattice", deep: Color(hex: "#123A72"),
-                         mid: Color(hex: "#2A5EA8"), line: Color(hex: "#5D92D8"),
-                         hilite: Color(hex: "#CFE3FF")),
-    "rays": BackTheme(titleKey: "back.rays", deep: Color(hex: "#7A1220"),
-                      mid: Color(hex: "#B32438"), line: Color(hex: "#E08B96"),
-                      hilite: Color(hex: "#FFD9DE")),
-    "dots": BackTheme(titleKey: "back.dots", deep: Color(hex: "#0D5A55"),
-                      mid: Color(hex: "#128A80"), line: Color(hex: "#8FD8D0"),
-                      hilite: Color(hex: "#DCFFFB")),
-    "chevron": BackTheme(titleKey: "back.chevron", deep: Color(hex: "#3A2A0C"),
-                         mid: Color(hex: "#6E5320"), line: Color(hex: "#C9A96A"),
-                         hilite: Color(hex: "#F2E2B8")),
-    "stars": BackTheme(titleKey: "back.stars", deep: Color(hex: "#111A3D"),
-                       mid: Color(hex: "#26356E"), line: Color(hex: "#7C8BD6"),
-                       hilite: Color(hex: "#E6ECFF")),
-    "waves": BackTheme(titleKey: "back.waves", deep: Color(hex: "#0B3D35"),
-                       mid: Color(hex: "#146B5A"), line: Color(hex: "#7FD6C2"),
-                       hilite: Color(hex: "#E2FFF8")),
-    "laurel": BackTheme(titleKey: "back.laurel", deep: Color(hex: "#1E3A16"),
-                        mid: Color(hex: "#3F6B2A"), line: Color(hex: "#CBB865"),
-                        hilite: Color(hex: "#F6EDBF")),
-    "aurora": BackTheme(titleKey: "back.aurora", deep: Color(hex: "#0A2740"),
-                        mid: Color(hex: "#135A63"), line: Color(hex: "#6FE0C2"),
-                        hilite: Color(hex: "#E6FFF9")),
+    "lattice": BackTheme(titleKey: "back.lattice", deep: Color(hex: "#183865"),
+                         mid: Color(hex: "#315890"), line: Color(hex: "#4E80C2"),
+                         hilite: Color(hex: "#BAD4F8")),
+    "rays": BackTheme(titleKey: "back.rays", deep: Color(hex: "#6C1924"),
+                      mid: Color(hex: "#992D3C"), line: Color(hex: "#CC747F"),
+                      hilite: Color(hex: "#F9C3CA")),
+    "dots": BackTheme(titleKey: "back.dots", deep: Color(hex: "#12504C"),
+                      mid: Color(hex: "#1A756D"), line: Color(hex: "#78C3BB"),
+                      hilite: Color(hex: "#C5F9F3")),
+    "chevron": BackTheme(titleKey: "back.chevron", deep: Color(hex: "#34270F"),
+                         mid: Color(hex: "#5F4A24"), line: Color(hex: "#B4965A"),
+                         hilite: Color(hex: "#E7D6A9")),
+    "stars": BackTheme(titleKey: "back.stars", deep: Color(hex: "#131B37"),
+                       mid: Color(hex: "#29345F"), line: Color(hex: "#6877C1"),
+                       hilite: Color(hex: "#CED8FA")),
+    "waves": BackTheme(titleKey: "back.waves", deep: Color(hex: "#0E3630"),
+                       mid: Color(hex: "#1A5B4E"), line: Color(hex: "#6BC1AD"),
+                       hilite: Color(hex: "#CAFAEE")),
+    "laurel": BackTheme(titleKey: "back.laurel", deep: Color(hex: "#1E3418"),
+                        mid: Color(hex: "#3C5D2C"), line: Color(hex: "#B6A456"),
+                        hilite: Color(hex: "#ECE2AF")),
+    "aurora": BackTheme(titleKey: "back.aurora", deep: Color(hex: "#0E2539"),
+                        mid: Color(hex: "#184E54"), line: Color(hex: "#5CCBAD"),
+                        hilite: Color(hex: "#CEFAEF")),
 ]
 let backKeys = ["lattice", "rays", "dots", "chevron", "stars", "waves", "laurel", "aurora"]
 

@@ -16,7 +16,7 @@ All deals, challenges, and collections are generated locally — no Microsoft as
 |---|---|---|---|
 | ![Board](docs/landing/board.png) | ![Settings](docs/landing/settings.png) | ![How to Play](docs/landing/help.png) | ![Icon](docs/landing/icon.png) |
 
-Settings shows a live 224×164 preview of the selected table, card face, and card back, alongside Reset All Data.
+Settings shows a live 224×164 preview of the selected table, card face (Atelier Modern by default, plus Classic and Letterpress vertical/horizontal), and card back, alongside Reset All Data.
 How to Play covers all six games, shortcuts, and links to the GitHub repository and releases. The static landing page is live at
 [ethanlee-mac.github.io/MS-Solitaire](https://ethanlee-mac.github.io/MS-Solitaire/) (source: `docs/index.html`)
 and supports English and Korean.
@@ -111,6 +111,14 @@ Requires macOS 14+ and Xcode command line tools.
 
 ## Status
 
+v1.1.0 — Atelier Modern card design: a new fourth card face becomes the default while saved `face` values
+stay respected (Classic, Letterpress vertical/horizontal remain selectable). Atelier uses ivory three-stop paper,
+hairline edges, 13.5pt New York serif indices (Georgia Bold fallback), reduced pips, and symbolic two-tone court
+cards on a brass-edged panel, all baked through the 3x `CGImage` cache. The global polish pass adds brass selection,
+cobalt hints with white halos and dashed arrows, thinner rounded slots, one drag-shadow layer, and muted palettes
+with restrained patterns for all eight card backs. Rules tests 57/57, headless self-test 1557/1557, 62 reference
+screenshots (`--bench`: Spider 104-card board 0.74ms, memory 94.4MB).
+
 v1.0.0 — verified seed pools of 50+ deals for every game variant (including four-suit Spider), a resizable
 window (minimum 960×680, uniform board scaling up to 1.5×, default 1080×760), localized VoiceOver card/board
 labels and hints, and a single keyboard-shortcut map (⌘1–⌘6 game switch, ⇧⌘Z redo, ⇧⌘F auto finish). Also
@@ -192,7 +200,7 @@ a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
 the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
-The app is installed at `~/Applications/MS-Solitaire.app` (v1.0.0, build 44).
+The app is installed at `~/Applications/MS-Solitaire.app` (v1.1.0, build 45).
 
 ## Install
 
@@ -209,5 +217,6 @@ open ~/Applications/MS-Solitaire.app
 ## Docs
 
 - [Design](docs/DESIGN.md)
+- [Card design v2 plan](docs/plans/PLAN_card-design-v2_20261230.md)
 - [Plan v0.7](docs/plans/PLAN_v0.7_macos.md) · [v0.6](docs/plans/PLAN_v0.6_macos.md)
 - [TODO](docs/TODO.md)

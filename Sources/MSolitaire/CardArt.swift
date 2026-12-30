@@ -15,12 +15,15 @@ enum CardFaceStyle: String, CaseIterable {
     case letterpress
     /// 레터프레스 B안 — 가로 세리프 인덱스(Georgia Bold 17pt + 옆 무늬 12.4pt).
     case letterpressHorizontal
+    /// 아틀리에 모던 — 아이보리 종이·잉크·세리프 13.5pt 인덱스·축소 핍·얇은 코트 패널. 새 기본값.
+    case atelier
 
     var titleKey: String {
         switch self {
         case .classic: return "face.classic"
         case .letterpress: return "face.letterpress"
         case .letterpressHorizontal: return "face.letterpress.horizontal"
+        case .atelier: return "face.atelier"
         }
     }
 
@@ -324,9 +327,10 @@ func cardRect(_ rect: CGRect) -> Path {
 }
 
 func drawSlot(_ ctx: inout GraphicsContext, rect: CGRect, theme: TableTheme, symbol: String? = nil) {
-    let path = cardRect(rect)
+    // 빈 자리는 카드보다 살짝 둥글고 얇은 선으로 절제해 둔다(Metrics.cardRadius 불변).
+    let path = Path(roundedRect: rect, cornerRadius: 8)
     ctx.fill(path, with: .color(theme.slotFill))
-    ctx.stroke(path, with: .color(theme.slotLine), lineWidth: 2)
+    ctx.stroke(path, with: .color(theme.slotLine), lineWidth: 1.25)
     if let symbol {
         ctx.draw(Text(symbol).font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(theme.slotLine.opacity(0.65)),
@@ -335,8 +339,12 @@ func drawSlot(_ ctx: inout GraphicsContext, rect: CGRect, theme: TableTheme, sym
 }
 
 func drawHighlight(_ ctx: inout GraphicsContext, rect: CGRect, color: Color = Palette.accent,
-                   lineWidth: CGFloat = 3) {
+                   lineWidth: CGFloat = 3, halo: Bool = false) {
     let outer = rect.insetBy(dx: -2, dy: -2)
-    ctx.stroke(Path(roundedRect: outer, cornerRadius: Metrics.cardRadius + 2),
-               with: .color(color), lineWidth: lineWidth)
+    let path = Path(roundedRect: outer, cornerRadius: Metrics.cardRadius + 2)
+    if halo {
+        // 색선 바깥 0.5pt씩 흰 할로를 깔아 어두운 탁자와 종이 위 모두에서 경계를 분리한다.
+        ctx.stroke(path, with: .color(Color.white.opacity(0.65)), lineWidth: lineWidth + 1)
+    }
+    ctx.stroke(path, with: .color(color), lineWidth: lineWidth)
 }

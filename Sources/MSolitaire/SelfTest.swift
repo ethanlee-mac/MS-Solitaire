@@ -177,6 +177,23 @@ enum SelfTest {
              .padding(18)
              .background(Color(hex: "#1E5B3A")))
 
+        // 카드 앞면 v3 Atelier — 대표 4장 + 뒷면, 52장 그리드, 코트, 핍, 8개 탁자.
+        emit("atelier-hero",
+             HStack(spacing: 18) {
+                 CardFaceProbe(rank: .ace, suit: .hearts, scale: 2.4, style: .atelier)
+                 CardFaceProbe(rank: .ten, suit: .clubs, scale: 2.4, style: .atelier)
+                 CardFaceProbe(rank: .king, suit: .spades, scale: 2.4, style: .atelier)
+                 CardFaceProbe(rank: .queen, suit: .hearts, scale: 2.4, style: .atelier)
+                 CardBackProbe(key: "lattice", scale: 2.4)
+             }
+             .padding(18)
+             .background(Color(hex: "#1E5B3A")))
+        emit("atelier-grid", AtelierGridProbe())
+        emit("atelier-court", AtelierCourtProbe())
+        emit("atelier-pips", CardSheetProbe(style: .atelier))
+        emit("atelier-tables", AtelierTablesProbe())
+        emit("backs-8x8", BacksGridProbe())
+
         controller.settings.table = "green"
         controller.settings.back = "lattice"
         emit("settings-ko", SettingsView(controller: controller).frame(width: 540))
@@ -631,6 +648,7 @@ enum SelfTest {
         checkClock()
         checkTimeoutUndo()
         checkCardArt()
+        checkAtelierCardArt()
         checkCardFaceBitmap()
         checkCardBackBitmap()
         checkRender()
@@ -712,6 +730,8 @@ enum SelfTest {
 
     /// 1~10 핍 배치를 한 장에 모아 겹침·이음매를 눈으로 확인하는 표본.
     struct CardSheetProbe: View {
+        var style: CardFaceStyle = .letterpress
+
         var body: some View {
             VStack(spacing: 10) {
                 ForEach(0..<2, id: \.self) { row in
@@ -719,13 +739,177 @@ enum SelfTest {
                         ForEach(1...10, id: \.self) { value in
                             CardFaceProbe(rank: Rank(rawValue: value)!,
                                           suit: row == 0 ? .spades : .hearts,
-                                          scale: 1)
+                                          scale: 1, style: style)
                         }
                     }
                 }
             }
             .padding(12)
             .background(Color(nsColor: .windowBackgroundColor))
+        }
+    }
+
+    /// 카드 뒷면 하나를 확대해 그리는 표본(Atelier 대비 확인용).
+    struct CardBackProbe: View {
+        let key: String
+        let scale: CGFloat
+
+        var body: some View {
+            let theme = backThemes[key] ?? backThemes["lattice"]!
+            Canvas { context, _ in
+                var ctx = context
+                ctx.scaleBy(x: scale, y: scale)
+                let rect = CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH)
+                if let image = CardBackImage.image(style: key, theme: theme,
+                                                   size: Metrics.cardSize, displayScale: 2) {
+                    drawCardBack(&ctx, rect: rect, style: key, theme: theme, image: image)
+                }
+            }
+            .frame(width: Metrics.cardW * scale, height: Metrics.cardH * scale)
+            .background(Color.white)
+        }
+    }
+
+    /// Atelier 52장 그리드 표본(4행 × 13열).
+    struct AtelierGridProbe: View {
+        var body: some View {
+            VStack(spacing: 6) {
+                ForEach([Suit.spades, .hearts, .clubs, .diamonds], id: \.self) { suit in
+                    HStack(spacing: 6) {
+                        ForEach(Rank.allCases, id: \.self) { rank in
+                            CardFaceProbe(rank: rank, suit: suit, scale: 0.72,
+                                          style: .atelier)
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .background(Color(hex: "#1E5B3A"))
+        }
+    }
+
+    /// Atelier 코트 12장(K/Q/J × 4무늬) 확대 표본.
+    struct AtelierCourtProbe: View {
+        var body: some View {
+            VStack(spacing: 10) {
+                ForEach([Rank.king, .queen, .jack], id: \.self) { rank in
+                    HStack(spacing: 10) {
+                        ForEach([Suit.spades, .hearts, .clubs, .diamonds], id: \.self) { suit in
+                            CardFaceProbe(rank: rank, suit: suit, scale: 1.2,
+                                          style: .atelier)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .background(Color(hex: "#1E5B3A"))
+        }
+    }
+
+    /// 8개 탁자 위 대표 4장(A♥·10♣·K♠·Q♥) + 뒷면 1장 표본.
+    struct AtelierTablesProbe: View {
+        private let rows = [["green", "blue", "dark", "wine"],
+                            ["ocean", "plum", "royal", "ember"]]
+
+        var body: some View {
+            VStack(spacing: 12) {
+                ForEach(0..<2, id: \.self) { row in
+                    HStack(spacing: 12) {
+                        ForEach(rows[row], id: \.self) { key in
+                            AtelierTableTile(key: key)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+    }
+
+    struct AtelierTableTile: View {
+        let key: String
+
+        var body: some View {
+            let theme = tableThemes[key] ?? tableThemes["green"]!
+            VStack(spacing: 6) {
+                HStack(spacing: 5) {
+                    CardFaceProbe(rank: .ace, suit: .hearts, scale: 0.6, style: .atelier)
+                    CardFaceProbe(rank: .ten, suit: .clubs, scale: 0.6, style: .atelier)
+                    CardFaceProbe(rank: .king, suit: .spades, scale: 0.6, style: .atelier)
+                    CardFaceProbe(rank: .queen, suit: .hearts, scale: 0.6, style: .atelier)
+                    CardBackProbe(key: "lattice", scale: 0.6)
+                }
+                Text(key)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .padding(10)
+            .background(LinearGradient(colors: [theme.top, theme.bottom],
+                                       startPoint: .top, endPoint: .bottom))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    /// 8개 탁자 × 8개 뒷면 조합 표본.
+    struct BacksGridProbe: View {
+        var body: some View {
+            VStack(spacing: 6) {
+                ForEach(tableKeys, id: \.self) { table in
+                    let theme = tableThemes[table] ?? tableThemes["green"]!
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(table)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white)
+                        HStack(spacing: 5) {
+                            ForEach(backKeys, id: \.self) { key in
+                                CardBackProbe(key: key, scale: 0.55)
+                            }
+                        }
+                    }
+                    .padding(8)
+                    .background(LinearGradient(colors: [theme.top, theme.bottom],
+                                               startPoint: .top, endPoint: .bottom))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .padding(12)
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+    }
+
+    /// 탁자 배경 위에 뒷면 하나를 그리는 8×8 검사용 조각.
+    struct BackTileProbe: View {
+        let table: String
+        let back: String
+
+        var body: some View {
+            let theme = tableThemes[table] ?? tableThemes["green"]!
+            ZStack {
+                LinearGradient(colors: [theme.top, theme.bottom],
+                               startPoint: .top, endPoint: .bottom)
+                CardBackProbe(key: back, scale: 0.6)
+            }
+            .frame(width: 68, height: 87)
+        }
+    }
+
+    /// Atelier 무늬 하나만 확대해 한 덩어리·구멍 없음 검사에 쓰는 뷰.
+    struct AtelierSuitProbe: View {
+        let suit: Suit
+        let size: CGFloat
+        var frameSize: CGFloat = 160
+
+        var body: some View {
+            Canvas { context, canvasSize in
+                let ctx = context
+                if let path = AtelierSuitArt.path(suit, cx: canvasSize.width / 2,
+                                                  cy: canvasSize.height / 2,
+                                                  size: size) {
+                    ctx.fill(path, with: .color(.black))
+                }
+            }
+            .frame(width: frameSize, height: frameSize)
+            .background(Color.white)
         }
     }
 
@@ -814,6 +998,11 @@ enum SelfTest {
         let koKeys = Set(ko.keys)
         expect(enKeys == koKeys, "en/ko 키 일치",
                "en만 \(enKeys.subtracting(koKeys).sorted()) / ko만 \(koKeys.subtracting(enKeys).sorted())")
+        expect(en.count == 697 && ko.count == 697, "문자열 키 수 697:697",
+               "en \(en.count) / ko \(ko.count)")
+        expect(en["face.atelier"] == "Atelier" && ko["face.atelier"] == "아틀리에",
+               "face.atelier 번역",
+               "\(en["face.atelier"] ?? "nil") / \(ko["face.atelier"] ?? "nil")")
 
         var missing: [String] = []
         for key in en.keys where ko[key] == nil || ko[key]!.isEmpty {
@@ -841,11 +1030,18 @@ enum SelfTest {
             expect(decoded.klondikeDraw == 3 && decoded.spiderSuits == 2,
                    "기존 설정 난이도 유지")
             expect(decoded.soundEnabled, "효과음 기본 켜짐")
-            expect(decoded.face == CardFaceStyle.classic.rawValue,
-                   "기존 설정 카드 앞면 기본 클래식", decoded.face)
+            expect(decoded.face == CardFaceStyle.atelier.rawValue,
+                   "face 키 없는 레거시 설정은 아틀리에 기본", decoded.face)
         } else {
             expect(false, "기존 설정 디코딩", legacy)
         }
+
+        expect(AppSettings().face == CardFaceStyle.atelier.rawValue,
+               "새 설정 기본 앞면은 아틀리에", AppSettings().face)
+        expect(CardFaceStyle.allCases.count == 4 &&
+               Set(CardFaceStyle.allCases.map(\.rawValue)) ==
+               ["classic", "letterpress", "letterpressHorizontal", "atelier"],
+               "카드 앞면 스타일 4종", CardFaceStyle.allCases.map(\.rawValue).joined(separator: ","))
 
         var faceSettings = AppSettings()
         faceSettings.face = CardFaceStyle.letterpressHorizontal.rawValue
@@ -856,6 +1052,14 @@ enum SelfTest {
         } else {
             expect(false, "카드 앞면 설정 인코딩")
         }
+        if let data = #"{"face":"classic"}"#.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            expect(decoded.face == CardFaceStyle.classic.rawValue,
+                   "저장된 클래식 앞면 설정 존중", decoded.face)
+        } else {
+            expect(false, "명시적 앞면 설정 디코딩")
+        }
+        expect(CardFaceStyle(setting: "atelier") == .atelier, "아틀리에 설정값 해석")
         for style in CardFaceStyle.allCases {
             expect(L(style.titleKey) != style.titleKey, "카드 앞면 이름 번역 \(style.rawValue)",
                    L(style.titleKey))
@@ -4379,6 +4583,236 @@ enum SelfTest {
                "혼합 컬렉션 선두 게임 6종 모두 등장", "\(firstKinds.map(\.rawValue).sorted())")
     }
 
+    private static func pathPoints(_ path: Path) -> [CGPoint] {
+        var points: [CGPoint] = []
+        path.cgPath.applyWithBlock { element in
+            let e = element.pointee
+            switch e.type {
+            case .moveToPoint, .addLineToPoint:
+                points.append(e.points[0])
+            default:
+                break
+            }
+        }
+        return points
+    }
+
+    private static func subpathCount(_ path: Path) -> Int {
+        var count = 0
+        path.cgPath.applyWithBlock { element in
+            if element.pointee.type == .moveToPoint { count += 1 }
+        }
+        return count
+    }
+
+    private static func polygonArea(_ points: [CGPoint]) -> CGFloat {
+        guard points.count >= 3 else { return 0 }
+        var sum: CGFloat = 0
+        for i in points.indices {
+            let a = points[i], b = points[(i + 1) % points.count]
+            sum += a.x * b.y - b.x * a.y
+        }
+        return abs(sum) / 2
+    }
+
+    private static func rectGap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        let dx = max(b.minX - a.maxX, a.minX - b.maxX, 0)
+        let dy = max(b.minY - a.maxY, a.minY - b.maxY, 0)
+        return hypot(dx, dy)
+    }
+
+    private static func sRGBComponents(_ color: Color)
+        -> (r: CGFloat, g: CGFloat, b: CGFloat)? {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        return (c.redComponent, c.greenComponent, c.blueComponent)
+    }
+
+    private static func relativeLuminance(_ color: Color) -> CGFloat? {
+        guard let c = sRGBComponents(color) else { return nil }
+        func linear(_ v: CGFloat) -> CGFloat {
+            v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+
+    private static func contrastRatio(_ a: Color, _ b: Color) -> CGFloat? {
+        guard let la = relativeLuminance(a), let lb = relativeLuminance(b) else { return nil }
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    private static func atelierSuitRaster(_ suit: Suit, size: CGFloat = 160)
+        -> (w: Int, h: Int, data: [UInt8])? {
+        let renderer = ImageRenderer(content: AtelierSuitProbe(suit: suit, size: size))
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return nil }
+        return grayPixels(image)
+    }
+
+    /// 카드 디자인 v3 Atelier의 조형·치수·클리어런스·대비·미리보기 검사.
+    private static func checkAtelierCardArt() {
+        let standard = CGRect(x: 0, y: 0, width: Metrics.cardW, height: Metrics.cardH)
+
+        // 1) 무늬 조형: 하트 첨점·다이아 면적비·스페이드/클럽 한 덩어리·구멍 0.
+        if let heart = AtelierSuitArt.unitPaths[.hearts] {
+            let box = heart.cgPath.boundingBoxOfPath
+            let points = pathPoints(heart)
+            let tip = points.max { $0.y < $1.y }
+            expect(abs(box.maxY - 0.50) < 0.001, "아틀리에 하트 첨점 y≈+0.50",
+                   String(format: "%.3f", box.maxY))
+            expect(tip.map { abs($0.x) < 0.001 && abs($0.y - 0.50) < 0.001 } ?? false,
+                   "아틀리에 하트 첨점 뾰족함",
+                   tip.map { String(format: "(%.3f, %.3f)", $0.x, $0.y) } ?? "nil")
+            expect(subpathCount(heart) == 1, "아틀리에 하트 단일 닫힌 경로",
+                   "하위 경로 \(subpathCount(heart))개")
+        } else {
+            expect(false, "아틀리에 하트 경로")
+        }
+        if let diamond = AtelierSuitArt.unitPaths[.diamonds] {
+            let area = polygonArea(pathPoints(diamond))
+            expect(area >= 0.48 && area <= 0.56, "아틀리에 다이아 면적비 0.48~0.56",
+                   String(format: "%.3f", area))
+        } else {
+            expect(false, "아틀리에 다이아 경로")
+        }
+        expect(AtelierSuitArt.spadeStemHalfBottom * 2 <= 0.18 + 0.0001,
+               "아틀리에 스페이드 줄기 최대 폭 ≤0.18",
+               String(format: "%.3f", AtelierSuitArt.spadeStemHalfBottom * 2))
+        expect(abs(AtelierSuitArt.clubCircleRadius - 0.21) < 0.0001,
+               "아틀리에 클럽 원 반지름 0.21")
+        for suit in [Suit.hearts, .spades, .clubs, .diamonds] {
+            guard let px = atelierSuitRaster(suit) else {
+                expect(false, "아틀리에 \(suit) 무늬 래스터화")
+                continue
+            }
+            let blobs = darkBlobs(px, x0: 0, y0: 0, x1: px.w, y1: px.h)
+            expect(blobs.count == 1, "아틀리에 \(suit) 무늬 한 덩어리",
+                   "덩어리 \(blobs.count)개")
+            let holes = enclosedWhite(px, x0: 0, y0: 0, x1: px.w, y1: px.h)
+            expect(holes == 0, "아틀리에 \(suit) 무늬 닫힌 구멍 0", "구멍 \(holes)픽셀")
+        }
+
+        // 2) 랭크 글리프(New York 및 Georgia 폴백) 경로·경계.
+        for rank in Rank.allCases {
+            let glyph = AtelierCornerIndex.glyph(rank)
+            expect(!glyph.path.isEmpty && glyph.bounds.width > 2 && glyph.bounds.height > 3,
+                   "아틀리에 \(rank.label) 인덱스 글리프 경로",
+                   String(format: "%.2fx%.2f", glyph.bounds.width, glyph.bounds.height))
+            expect(standard.contains(glyph.bounds), "아틀리에 \(rank.label) 글리프 카드 안",
+                   "\(glyph.bounds)")
+        }
+        if let georgia = NSFont(name: "Georgia-Bold", size: AtelierCornerIndex.fontSize) {
+            for rank in Rank.allCases {
+                let fallback = AtelierCornerIndex.makeGlyph(rank, font: georgia)
+                expect(!fallback.path.isEmpty, "아틀리에 \(rank.label) Georgia 폴백 글리프")
+            }
+        } else {
+            expect(false, "Georgia-Bold 폴백 폰트")
+        }
+        expect(AtelierCornerIndex.fontSize == 13.5 &&
+               AtelierCornerIndex.suitSize == 8.5 &&
+               AtelierCornerIndex.suitCenter == CGPoint(x: 9.5, y: 23.5),
+               "아틀리에 인덱스 치수 13.5pt·무늬 8.5pt·중심 (9.5, 23.5)")
+
+        // 3) 핍 수·크기·클리어런스·카드 경계.
+        let expectedSizes: [Int: CGFloat] = [1: 30, 2: 22, 3: 22, 4: 17, 5: 17, 6: 17,
+                                             7: 13, 8: 13, 9: 12, 10: 12]
+        for rank in Rank.allCases {
+            let layout = AtelierPipLayout.layout(rank, in: standard)
+            let expectedCount = rank.rawValue <= 10 ? rank.rawValue : 0
+            expect(layout.centers.count == expectedCount,
+                   "아틀리에 \(rank.label) 핍 수", "\(layout.centers.count)개")
+            if let expectedSize = expectedSizes[rank.rawValue] {
+                expect(layout.size == expectedSize, "아틀리에 \(rank.label) 핍 크기",
+                       "\(layout.size)pt")
+            }
+            if layout.centers.isEmpty { continue }
+            let boxes = layout.centers.map {
+                CGRect(x: $0.x - layout.size / 2, y: $0.y - layout.size / 2,
+                       width: layout.size, height: layout.size)
+            }
+            expect(boxes.allSatisfy { standard.contains($0) },
+                   "아틀리에 \(rank.label) 핍 카드 안")
+
+            var minPipGap = CGFloat.greatestFiniteMagnitude
+            for i in boxes.indices {
+                for j in boxes.indices where j > i {
+                    minPipGap = min(minPipGap, rectGap(boxes[i], boxes[j]))
+                }
+            }
+            expect(boxes.count == 1 || minPipGap >= 3 - 0.001,
+                   "아틀리에 \(rank.label) 핍 간격 ≥3pt",
+                   String(format: "%.2fpt", minPipGap))
+
+            let rankRect = AtelierCornerIndex.rankRect(rank, in: standard)
+            let suitRect = AtelierCornerIndex.suitRect(in: standard)
+            let indexBoxes = [rankRect, suitRect,
+                              AtelierCornerIndex.mirrored(rankRect, in: standard),
+                              AtelierCornerIndex.mirrored(suitRect, in: standard)]
+            var minIndexGap = CGFloat.greatestFiniteMagnitude
+            for box in boxes {
+                for indexBox in indexBoxes {
+                    minIndexGap = min(minIndexGap, rectGap(box, indexBox))
+                }
+            }
+            expect(minIndexGap >= 3 - 0.001, "아틀리에 \(rank.label) 인덱스-핍 간격 ≥3pt",
+                   String(format: "%.2fpt", minIndexGap))
+        }
+
+        // 4) 코트 패널·아트·인덱스 간격.
+        let panel = AtelierCornerIndex.courtPanel
+        let inner = AtelierCornerIndex.courtInnerPanel
+        expect(standard.contains(panel) && panel.contains(inner),
+               "아틀리에 코트 패널 카드 안")
+        for rank in [Rank.king, .queen, .jack] {
+            let courtOps = AtelierCourtArt.ops(rank: rank, suit: .hearts)
+            expect(!courtOps.isEmpty && courtOps.allSatisfy { !$0.path.isEmpty },
+                   "아틀리에 \(rank.label) 코트 아트 경로", "\(courtOps.count)개")
+            let rankBox = AtelierCornerIndex.rankRect(rank, in: standard)
+            let suitBox = AtelierCornerIndex.suitRect(in: standard)
+            let boxes = [rankBox, suitBox,
+                         AtelierCornerIndex.mirrored(rankBox, in: standard),
+                         AtelierCornerIndex.mirrored(suitBox, in: standard)]
+            let minGap = boxes.map { rectGap($0, panel) }.min() ?? 0
+            expect(minGap >= 1.5 - 0.001, "아틀리에 \(rank.label) 인덱스-코트 패널 간격 ≥1.5pt",
+                   String(format: "%.2fpt", minGap))
+        }
+
+        // 5) 대비: 종이-잉크/레드, 선택-종이/흰색/dark 탁자, 힌트-종이/흰색, 종이-8개 탁자.
+        func contrastCheck(_ name: String, _ a: Color, _ b: Color, _ minimum: CGFloat) {
+            guard let ratio = contrastRatio(a, b) else {
+                expect(false, "\(name) 대비 계산")
+                return
+            }
+            expect(ratio >= minimum, name, String(format: "%.2f:1", ratio))
+        }
+        contrastCheck("아틀리에 종이-잉크 대비 ≥15:1", Palette.atelierPaper,
+                      Palette.atelierInk, 15)
+        contrastCheck("아틀리에 종이-레드 대비 ≥4.5:1", Palette.atelierPaper,
+                      Palette.atelierRed, 4.5)
+        contrastCheck("선택-종이 대비 ≥3:1", Palette.select, Palette.atelierPaper, 3)
+        contrastCheck("선택-흰색 대비 ≥3:1", Palette.select, .white, 3)
+        if let dark = tableThemes["dark"] {
+            contrastCheck("선택-dark 탁자 대비 ≥3:1", Palette.select, dark.top, 3)
+        }
+        contrastCheck("힌트-종이 대비 ≥4.5:1", Palette.hint, Palette.atelierPaper, 4.5)
+        contrastCheck("힌트-흰색 대비 ≥4.5:1", Palette.hint, .white, 4.5)
+        for key in tableKeys {
+            guard let theme = tableThemes[key] else {
+                expect(false, "탁자 테마 \(key)")
+                continue
+            }
+            contrastCheck("아틀리에 종이-\(key) 탁자 대비 ≥3:1", Palette.atelierPaper,
+                          theme.top, 3)
+        }
+
+        // 6) 모양 미리보기가 Atelier에서 렌더된다.
+        let renderer = ImageRenderer(content: AppearancePreview(
+            table: "green", back: "lattice",
+            face: CardFaceStyle.atelier.rawValue).frame(width: 280, height: 180))
+        renderer.scale = 1
+        expect(renderer.cgImage != nil, "아틀리에 모양 미리보기 렌더")
+    }
+
     private static func checkCardFaceBitmap() {
         let card = Card(id: 0, suit: .spades, rank: .five)
         let size = Metrics.cardSize
@@ -4398,9 +4832,15 @@ enum SelfTest {
 
             // 5♠ 가운데 핍: 정상 스페이드는 핍 상자 안에서 한 덩어리다.
             // 깨졌던 모양(위로 솟은 두 막대 + 가운데 마름모)은 상자 안에서 여러 조각으로 갈라진다.
-            if style == .letterpress, let px = grayPixels(image) {
+            if (style == .letterpress || style == .atelier), let px = grayPixels(image) {
                 let rect = CGRect(origin: .zero, size: size)
-                let layout = pipLayout(rank: .five, in: rect)
+                let layout: (centers: [CGPoint], size: CGFloat)
+                if style == .atelier {
+                    let atelier = AtelierPipLayout.layout(.five, in: rect)
+                    layout = (atelier.centers, atelier.size)
+                } else {
+                    layout = pipLayout(rank: .five, in: rect)
+                }
                 let center = layout.centers.min {
                     abs($0.x - rect.midX) + abs($0.y - rect.midY)
                         < abs($1.x - rect.midX) + abs($1.y - rect.midY)
@@ -4416,7 +4856,8 @@ enum SelfTest {
                 let y0 = max(0, Int(((center.y - half - 0.5) * u).rounded()))
                 let y1 = min(px.h, Int(((center.y + half + 0.5) * u).rounded()))
                 let blobs = darkBlobs(px, x0: x0, y0: y0, x1: x1, y1: y1)
-                expect(blobs.count == 1, "5♠ 가운데 핍 한 덩어리", "덩어리 \(blobs.count)개")
+                expect(blobs.count == 1, "5♠ 가운데 핍 한 덩어리",
+                       "\(style.rawValue) 덩어리 \(blobs.count)개")
                 // 핍 위쪽(코너 인덱스 스트립 아래)에서 중심 열 양옆의 위 핍 틈새에는 잉크가 없어야 한다.
                 let stripBottom = Int(((CardCornerIndex.stackedStrip + 1) * u).rounded())
                 if y0 > stripBottom {
@@ -4426,10 +4867,50 @@ enum SelfTest {
                     for y in stripBottom..<y0 {
                         for x in gapX0..<gapX1 where px.data[y * px.w + x] < 100 { above += 1 }
                     }
-                    expect(above == 0, "5♠ 가운데 핍 위 여분 잉크 없음", "잉여 픽셀 \(above)개")
+                    expect(above == 0, "5♠ 가운데 핍 위 여분 잉크 없음",
+                           "\(style.rawValue) 잉여 픽셀 \(above)개")
                 }
             }
         }
+
+        // Atelier 52장 + 보물 변형 비트맵과 캐시 경로.
+        CardFaceImage.clearCache()
+        var atelierBaked = 0
+        for suit in [Suit.spades, .hearts, .clubs, .diamonds] {
+            for rank in Rank.allCases {
+                let each = Card(id: rank.rawValue * 4 + suit.rawValue,
+                                suit: suit, rank: rank)
+                guard let image = CardFaceImage.image(style: .atelier, card: each) else {
+                    expect(false, "아틀리에 \(rank.label) \(suit) 비트맵")
+                    continue
+                }
+                if image.width == pixelW && image.height == pixelH {
+                    atelierBaked += 1
+                }
+            }
+        }
+        expect(atelierBaked == 52, "아틀리에 52장 비트맵 240×336", "\(atelierBaked)장")
+        expect(CardFaceImage.cachedCount() == 52, "아틀리에 52장 캐시 수",
+               "\(CardFaceImage.cachedCount())장")
+        let atelierCard = Card(id: 1, suit: .hearts, rank: .ace)
+        let atelierPlain = CardFaceImage.image(style: .atelier, card: atelierCard)
+        let atelierAgain = CardFaceImage.image(style: .atelier, card: atelierCard)
+        expect(atelierPlain != nil && atelierPlain === atelierAgain,
+               "아틀리에 52장 캐시 히트")
+        let atelierTreasure = CardFaceImage.image(style: .atelier, card: atelierCard,
+                                                  treasure: true)
+        expect(atelierPlain != nil && atelierTreasure != nil &&
+               atelierPlain !== atelierTreasure, "아틀리에 보물 표시 비트맵 분리 키")
+
+        // 실제 그리기 경로가 Atelier 비트맵을 캐시에 올린다(프레임마다 벡터를 그리지 않는다).
+        CardFaceImage.clearCache()
+        let atelierProbe = ImageRenderer(content: CardFaceProbe(rank: .queen, suit: .hearts,
+                                                                scale: 1, style: .atelier))
+        atelierProbe.scale = 1
+        expect(atelierProbe.cgImage != nil, "아틀리에 drawCardFace 렌더")
+        expect(CardFaceImage.cached(style: .atelier,
+                                    card: Card(id: 0, suit: .hearts, rank: .queen)) != nil,
+               "drawCardFace가 아틀리에 비트맵 경로를 쓴다")
 
         // 보물 표시는 같은 카드라도 다른 비트맵으로 굽는다.
         let plain = CardFaceImage.image(style: .letterpress, card: card)
@@ -4491,6 +4972,30 @@ enum SelfTest {
             expect(two !== three, "화면 배율별 뒷면 비트맵 분리")
             expect(three?.width == Int(size.width * 3), "3x 뒷면 비트맵 크기",
                    "\(three?.width ?? 0)x\(three?.height ?? 0)")
+        }
+
+        // 8개 탁자 × 8개 뒷면: 모든 조합이 렌더되고 팔레트 대비가 충분한지 본다.
+        for table in tableKeys {
+            for back in backKeys {
+                let renderer = ImageRenderer(content: BackTileProbe(table: table, back: back))
+                renderer.scale = 1
+                expect(renderer.cgImage != nil, "뒷면 \(back) × \(table) 렌더")
+            }
+        }
+        for key in backKeys {
+            guard let theme = backThemes[key] else { continue }
+            if let ratio = contrastRatio(theme.hilite, theme.deep) {
+                expect(ratio >= 4.5, "뒷면 \(key) 강조-바탕 대비 ≥4.5:1",
+                       String(format: "%.2f:1", ratio))
+            } else {
+                expect(false, "뒷면 \(key) 대비 계산")
+            }
+            if let ratio = contrastRatio(theme.hilite, theme.mid) {
+                expect(ratio >= 4.5, "뒷면 \(key) 강조-중간 대비 ≥4.5:1",
+                       String(format: "%.2f:1", ratio))
+            } else {
+                expect(false, "뒷면 \(key) 중간 대비 계산")
+            }
         }
 
         // 실제 그리기 경로(`drawCardBack(image:)`)로 카드 크기에 그려 본다.
