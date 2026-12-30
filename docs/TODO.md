@@ -2,10 +2,10 @@
 > 정리 기준 2026-12-30. 남은 일은 여기 한 곳에만 모은다.
 
 ## ⓪ 다음 세션 시작점
-- **상태**: **v1.1.0 릴리스·설치 완료** — 카드 디자인 v2 아틀리에 모던(새 기본 앞면)·전역 마감(브라스 선택·코발트 힌트·슬롯·드래그 그림자·뒷면 8종 muted)·i18n 697:697. 기능 PR #69 머지(`6f57e3f`) · 태그 `v1.1.0` · GitHub 릴리스(`MS-Solitaire-1.1.0.zip`, SHA-256 `e77a4365…`) · 릴리스 번들·설치본 1.1.0(45) `--selftest` 1557/1557 · 설치본 패키징 완료.
+- **상태**: **v1.1.1 릴리스·설치 완료** — 실행 취소·다시 실행은 판만 되돌리고 누적 이동 수(`movesMade`)는 보존(이동 제한 목표·HUD·기록·퍼즐 par·저장 복원 우회 차단)·등반 패배 되살리기 무결점 차단·퍼즐 시드 중복 수정. PR #72(`a6a97cf`)·PR #73(`0e731fe`)·릴리스 PR #74(`56ac963`) 머지 · 태그 `v1.1.1` · GitHub 릴리스(`MS-Solitaire-1.1.1.zip`, SHA-256 `8ef5c525…`) · 설치본 1.1.1(46) `codesign` OK·`--selftest` 1581/1581.
 - **기준**: `/Users/lee/Documents/Apps/MS-Solitaire` · 설정 `~/Library/Application Support/MS-Solitaire/`
-- **검증 명령**: `./build.sh test` (규칙 57) · `./build.sh selftest` (자체 검사 1557) · `./build.sh bench` (board 0.74 · root 7.66ms · memory 94.4MB) · `./build.sh shots` (62장)
-- **바로 할 일**: 사용자 실기 확인(설정 → 모양 → 아틀리에 모던·선택/힌트/드래그·뒷면 8종). 랜딩 스크린샷(`docs/landing/*.png`)은 실제 창 캡처로 갱신 대기. 다음 기능 요청은 새 브랜치에서.
+- **검증 명령**: `./build.sh test` (규칙 58) · `./build.sh selftest` (자체 검사 1581) · `./build.sh bench` (board 0.70 · root 8.94ms · memory 77.7MB) · `./build.sh shots` (62장)
+- **바로 할 일**: 사용자 실기 확인(이동 후 실행 취소 시 HUD 이동 수 유지·이동 제한 목표 미달, 등반 패배 되살리기 무결점 미지급, 퍼즐 3슬롯 서로 다른 판). 랜딩 스크린샷(`docs/landing/*.png`)은 실제 창 캡처로 갱신 대기. 다음 기능 요청은 새 브랜치에서.
 
 ## ① 진행 중 (v0.6·v0.7 — 주간·수집)
 - [x] **v0.7.22 무한 등반** — 5게임 로테이션·5승마다 랩·랩별 난이도·유물 6종·목숨 3·일일 등반·기록·등반 탭
@@ -39,6 +39,7 @@
 - [ ] 실제 창에서 10월 30일 도전 중 상단 바·배너·⌘D 날짜 유지 확인 (v0.4.7부터 대기)
 
 ## ② 완료
+- [x] **v1.1.1 릴리스** — 실행 취소 누적 이동 유지(`movesMade`)·이동 제한 목표/기록/퍼즐 par/HUD/저장 복원 적용·등반 패배 되살리기 무결점 차단·퍼즐 같은 게임 슬롯 시드 중복 제거. 퍼즐 PR #72 머지(`a6a97cf`) · 규칙 우회 PR #73 머지(`0e731fe`) · 릴리스 PR #74 머지(`56ac963`) · 태그 `v1.1.1` · GitHub 릴리스(`MS-Solitaire-1.1.1.zip`, SHA-256 `8ef5c525…`, 재다운로드 일치) · `swift test` 58/58 · `--selftest` 1581/1581 · `--bench` board 0.70ms·root 8.94ms·memory 77.7MB · 릴리스 번들·설치본 1.1.1(46) `codesign` OK·`--selftest` 1581/1581 · 설치본 패키징 완료
 - [x] **v1.1.0 릴리스** — 카드 디자인 v2 아틀리에 모던(새 기본 앞면·저장값 존중·4스타일·i18n 697:697)·전역 마감(브라스 선택·코발트 힌트·슬롯 r8/1.25pt·드래그 그림자 1레이어·뒷면 8종 muted). Phase 1~2(`01c8f31`)·Phase 3(`13e832e`)·문서(`b877822`) 분리 커밋 → PR #69 머지(`6f57e3f`) · 태그 `v1.1.0` · GitHub 릴리스(`MS-Solitaire-1.1.0.zip`, SHA-256 `e77a4365…`) · `swift test` 57/57 · `--selftest` 1557/1557 · `--shots` 62장 · `--bench` board 0.74ms·memory 94.4MB · 릴리스 번들·설치본 1.1.0(45) `--selftest` 1557/1557 · 설치본 1.1.0(45) 패키징 완료(실행 중이던 앱 종료 후 덮어쓰기)
 - [x] **v1.0.0 릴리스** — 검증 시드 풀 50종 이상·`--regenerate-verified`/`--audit-verified`·ContentBook reset 즉시 flush/재시도·Undo 50/Redo/`lastMove`·수동 자동 완성 ⇧⌘F·혼합 컬렉션 6게임 순환·legacy bestScore/bestTime 보존·`saveAll()` 통합 저장·UTC 콘텐츠 키·창 최소 960×680/최대 1.5배·`GameShortcuts` 단일 단축키·VoiceOver 라벨. PR #67 머지(`723d22c`) · 태그 `v1.0.0` · GitHub 릴리스(`MS-Solitaire-1.0.0.zip`, SHA-256 `cc86f1e1…`) · 설치본 1.0.0(44) 패키징·`--selftest` 1328/1328 · `swift test` 57/57 · `--shots` 56장 · i18n 696:696 · `--audit-verified` 627/627
 - [x] **v0.9.4 릴리스** — 콘텐츠 랜덤 시드 생성·`content.json` 불변 저장·전체 초기화 재생성 · 기능 PR #63 머지(`00c7fa5`) · 문서/버전 PR #64 머지(`9bd2727`) · 태그 `v0.9.4` · GitHub 릴리스(`MS-Solitaire-0.9.4.zip`, SHA-256 `e55bf0e4…`) · 설치본 0.9.4(43) 패키징·`--selftest` 1192/1192
