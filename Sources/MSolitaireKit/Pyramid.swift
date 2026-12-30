@@ -90,8 +90,7 @@ public final class Pyramid: BaseGame {
             card.isFaceUp = true
             setCards(stockID, Array(stock.dropLast()))
             addCards([card], to: wasteID)
-            moves += 1
-            started = true
+            registerMove()
             updateStatus()
             return
         }
@@ -107,8 +106,7 @@ public final class Pyramid: BaseGame {
         setCards(stockID, recycled)
         setCards(wasteID, [])
         passes += 1
-        moves += 1
-        started = true
+        registerMove()
         updateStatus()
     }
 

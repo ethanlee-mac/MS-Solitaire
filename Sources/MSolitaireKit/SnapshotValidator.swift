@@ -6,7 +6,8 @@ public enum GameSnapshotValidator {
     /// 저장된 스냅숏이 해당 시드·옵션의 실제 덱·더미 구성과 일치하는지 확인한다.
     /// 손상·수동 편집된 세이브로 비정상 판을 복원하거나 크래시하는 것을 막는다.
     public static func isValid(_ snapshot: GameSnapshot) -> Bool {
-        guard [1, 3].contains(snapshot.options.klondikeDraw),
+        guard snapshot.moves >= 0, snapshot.movesMade >= snapshot.moves,
+              [1, 3].contains(snapshot.options.klondikeDraw),
               [1, 2, 4].contains(snapshot.options.spiderSuits) else { return false }
         let fresh = GameFactory.make(kind: snapshot.kind, seed: snapshot.seed,
                                      options: snapshot.options).snapshot()

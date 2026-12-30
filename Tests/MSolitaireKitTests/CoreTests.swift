@@ -720,6 +720,34 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testMovesMadeIsMonotonicSnapshotField() throws {
+        let game = Klondike(seed: 21, options: .standard)
+        game.drawFromStock()
+        game.drawFromStock()
+        XCTAssertEqual(game.moves, 2)
+        XCTAssertEqual(game.movesMade, 2, "스톡 넘기기도 누적 이동에 포함")
+        let snapshot = game.snapshot()
+        XCTAssertEqual(snapshot.movesMade, 2)
+
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(GameSnapshot.self, from: data)
+        XCTAssertEqual(decoded.movesMade, 2, "누적 이동 스냅숏 왕복")
+
+        // 예전 save.json처럼 movesMade가 없으면 저장된 moves를 누적값으로 읽는다.
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "movesMade")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        let legacy = try JSONDecoder().decode(GameSnapshot.self, from: legacyData)
+        XCTAssertEqual(legacy.movesMade, legacy.moves, "movesMade 없는 예전 스냅숏 호환")
+
+        // 피라미드도 스톡 이동을 누적 이동에 포함한다.
+        let pyramid = Pyramid(seed: 7, options: .standard)
+        pyramid.drawFromStock()
+        XCTAssertEqual(pyramid.moves, 1)
+        XCTAssertEqual(pyramid.movesMade, 1)
+    }
+
     func testSnapshotPreservesLastMove() throws {
         let record = MoveRecord(from: PileID(.tableau, 0), to: PileID(.tableau, 1),
                                 cardIndex: 0, count: 1, cardID: 42)

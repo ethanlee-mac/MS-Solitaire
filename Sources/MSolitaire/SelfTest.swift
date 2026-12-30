@@ -1641,6 +1641,41 @@ enum SelfTest {
             undoCount += 1
         }
         expect(undoCount == 50, "실행 취소 상한 50", "\(undoCount)")
+
+        // 실행 취소·다시 실행은 판만 되돌리고 누적 이동 수는 줄이지 않는다.
+        let audit = GameController()
+        audit.newGame(kind: .freeCell)
+        clear(audit.game)
+        put(audit.game, .tableau, 0, [card(.king, .spades)])
+        audit.bump()
+        audit.move(from: PileID(.tableau, 0), index: 0, to: PileID(.tableau, 1))
+        audit.move(from: PileID(.tableau, 1), index: 0, to: PileID(.tableau, 2))
+        expect(audit.moves == 2 && audit.game.moves == 2 && audit.game.movesMade == 2,
+               "이동 두 번 기록", "\(audit.moves)/\(audit.game.moves)/\(audit.game.movesMade)")
+        audit.undo()
+        expect(audit.game.moves == 1 && audit.game.movesMade == 2 && audit.moves == 2,
+               "실행 취소 뒤 누적 이동 유지",
+               "\(audit.game.moves)/\(audit.game.movesMade)/\(audit.moves)")
+        expect(!DailyGoal.moves(1).isMet(game: audit.game, elapsed: 5,
+                                         usedUndo: true, usedHint: false),
+               "실행 취소로 이동 목표 우회 불가")
+        audit.redo()
+        expect(audit.game.moves == 2 && audit.game.movesMade == 2 && audit.moves == 2,
+               "다시 실행은 이동을 중복 누적하지 않음",
+               "\(audit.game.moves)/\(audit.game.movesMade)/\(audit.moves)")
+        audit.undo()
+        audit.move(from: PileID(.tableau, 1), index: 0, to: PileID(.tableau, 3))
+        expect(audit.game.moves == 2 && audit.game.movesMade == 3 && audit.moves == 3,
+               "취소 뒤 새 이동도 누적", "\(audit.game.moves)/\(audit.game.movesMade)")
+
+        // 실행 취소로 초기 상태가 되어도 진행 판으로 보고 다시 시작 확인을 받는다.
+        expect(audit.hasProgress, "이동 후 모두 취소해도 진행 있음")
+        audit.undo()
+        audit.undo()
+        audit.undo()
+        expect(!audit.canUndo && audit.game.moves == 0 && audit.game.movesMade == 3,
+               "모든 이동 취소 뒤에도 누적 유지", "\(audit.game.movesMade)")
+        expect(audit.hasProgress, "초기 상태로 되돌려도 누적 이동이 있으면 진행 있음")
     }
 
     private static func checkLossUndo() {
@@ -1731,6 +1766,23 @@ enum SelfTest {
         expect(restored.game.snapshot().piles == controller.game.snapshot().piles
                && restored.game.moves == controller.game.moves,
                "저장된 판 복원")
+
+        // 실행 취소 뒤 저장해도 누적 이동 수가 이어진다(이동 제한 목표 우회 방지).
+        controller.newGame(kind: .klondike)
+        controller.tapStock()
+        controller.tapStock()
+        controller.undo()
+        expect(controller.game.moves == 1 && controller.game.movesMade == 2,
+               "저장 전 실행 취소 상태", "\(controller.game.moves)/\(controller.game.movesMade)")
+        controller.saveNow()
+        let restoredUndo = GameController()
+        expect(restoredUndo.game.moves == 1 && restoredUndo.game.movesMade == 2
+               && restoredUndo.moves == 2,
+               "저장·복원 뒤 누적 이동 유지",
+               "\(restoredUndo.game.moves)/\(restoredUndo.game.movesMade)")
+        expect(!DailyGoal.moves(1).isMet(game: restoredUndo.game, elapsed: 5,
+                                         usedUndo: true, usedHint: false),
+               "복원된 판도 실행 취소 이동을 목표에 반영")
 
         // 감사로 시드가 바뀐 도전은 아직 둔 수가 없으면 새 시드로 다시 배분한다.
         let catalogID = "game.pyramid#3"
@@ -3857,6 +3909,11 @@ enum SelfTest {
         var undoRun = ClimbRun.make(seed: 11)
         undoRun.spendUndo()
         expect(undoRun.stageUndo == 1 && undoRun.usedUndo, "등반: 되돌리기 예산")
+
+        var revived = ClimbRun.make(seed: 12)
+        revived.markUndoUsed()
+        expect(revived.usedUndo && revived.stageUndo == ClimbRun.make(seed: 12).stageUndo,
+               "등반: 패배 되살리기는 예산 없이 무결점만 무효")
 
         var record = ClimbRecord()
         record.absorb(run)

@@ -93,7 +93,11 @@ public struct GameSnapshot: Codable, Sendable {
     public var kind: GameKind
     public var piles: [Pile]
     public var score: Int
+    /// 현재 판 상태의 이동 수. 실행 취소로 이동 전 값으로 되돌아간다.
     public var moves: Int
+    /// 이번 판에서 실제로 실행한 누적 이동 수. 실행 취소·다시 실행으로
+    /// 줄어들지 않으며 이동 제한 목표·기록 판정에 쓴다.
+    public var movesMade: Int
     public var passes: Int
     public var streak: Int
     public var status: GameStatus
@@ -105,11 +109,12 @@ public struct GameSnapshot: Codable, Sendable {
 
     public init(kind: GameKind, piles: [Pile], score: Int, moves: Int, passes: Int,
                 streak: Int, status: GameStatus, options: GameOptions, seed: UInt64,
-                started: Bool, lastMove: MoveRecord? = nil) {
+                started: Bool, lastMove: MoveRecord? = nil, movesMade: Int? = nil) {
         self.kind = kind
         self.piles = piles
         self.score = score
         self.moves = moves
+        self.movesMade = max(moves, movesMade ?? moves)
         self.passes = passes
         self.streak = streak
         self.status = status
@@ -117,6 +122,48 @@ public struct GameSnapshot: Codable, Sendable {
         self.seed = seed
         self.started = started
         self.lastMove = lastMove
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, piles, score, moves, movesMade, passes, streak, status
+        case options, seed, started, lastMove
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(GameKind.self, forKey: .kind)
+        piles = try c.decode([Pile].self, forKey: .piles)
+        score = try c.decode(Int.self, forKey: .score)
+        let decodedMoves = try c.decode(Int.self, forKey: .moves)
+        moves = decodedMoves
+        // 이전 저장에는 누적 이동 수가 없었다. 당시에는 undo가 moves도 되돌렸으므로
+        // 저장된 moves가 그 판에서 실제로 한 이동 수와 같다.
+        let decodedMade = try c.decodeIfPresent(Int.self, forKey: .movesMade) ?? decodedMoves
+        movesMade = max(decodedMoves, max(0, decodedMade))
+        passes = try c.decode(Int.self, forKey: .passes)
+        streak = try c.decode(Int.self, forKey: .streak)
+        status = try c.decode(GameStatus.self, forKey: .status)
+        options = try c.decode(GameOptions.self, forKey: .options)
+        seed = try c.decode(UInt64.self, forKey: .seed)
+        started = try c.decode(Bool.self, forKey: .started)
+        // 예전 save.json에는 없으므로 옵셔널로 읽는다.
+        lastMove = try c.decodeIfPresent(MoveRecord.self, forKey: .lastMove)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(piles, forKey: .piles)
+        try c.encode(score, forKey: .score)
+        try c.encode(moves, forKey: .moves)
+        try c.encode(movesMade, forKey: .movesMade)
+        try c.encode(passes, forKey: .passes)
+        try c.encode(streak, forKey: .streak)
+        try c.encode(status, forKey: .status)
+        try c.encode(options, forKey: .options)
+        try c.encode(seed, forKey: .seed)
+        try c.encode(started, forKey: .started)
+        try c.encodeIfPresent(lastMove, forKey: .lastMove)
     }
 }
 
@@ -150,7 +197,10 @@ open class BaseGame: SolitaireGame {
     public let kind: GameKind
     public var piles: [Pile]
     public var score: Int = 0
+    /// 현재 판 상태의 이동 수. 다른 상태와 함께 실행 취소로 되돌아간다.
     public var moves: Int = 0
+    /// 이번 판에서 실제로 실행한 누적 이동 수. 실행 취소·다시 실행으로 줄지 않는다.
+    public var movesMade: Int = 0
     public var passes: Int = 0
     public var streak: Int = 0
     public var status: GameStatus = .playing
@@ -256,7 +306,7 @@ open class BaseGame: SolitaireGame {
     public func snapshot() -> GameSnapshot {
         GameSnapshot(kind: kind, piles: piles, score: score, moves: moves, passes: passes,
                      streak: streak, status: status, options: options, seed: seed,
-                     started: started, lastMove: lastMove)
+                     started: started, lastMove: lastMove, movesMade: movesMade)
     }
 
     public func restore(_ snapshot: GameSnapshot) {
@@ -264,6 +314,7 @@ open class BaseGame: SolitaireGame {
         piles = snapshot.piles
         score = snapshot.score
         moves = snapshot.moves
+        movesMade = snapshot.movesMade
         passes = snapshot.passes
         streak = snapshot.streak
         status = snapshot.status
@@ -317,6 +368,7 @@ open class BaseGame: SolitaireGame {
     /// 이동 한 번을 기록한다. 점수는 호출한 쪽에서 더한다.
     public func registerMove(score delta: Int = 0) {
         moves += 1
+        movesMade += 1
         score += delta
         started = true
     }

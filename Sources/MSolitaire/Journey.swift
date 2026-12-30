@@ -62,12 +62,14 @@ struct WeeklyStage: Identifiable, Equatable, Sendable {
 
     func evaluate(game: BaseGame, elapsed: Int,
                   usedUndo: Bool, usedHint: Bool) -> DailyResult {
+        let totalMoves = game.movesMade
         let met = goals.map {
-            $0.isMet(game: game, elapsed: elapsed, usedUndo: usedUndo, usedHint: usedHint)
+            $0.isMet(game: game, elapsed: elapsed, usedUndo: usedUndo,
+                     usedHint: usedHint, sessionMoves: totalMoves)
         }
         let outcome: DailyOutcome = game.status == .won ? .won : .lost
         return DailyResult(outcome: outcome, score: game.score, time: elapsed,
-                           moves: game.moves, met: met)
+                           moves: totalMoves, met: met)
     }
 }
 
@@ -438,12 +440,14 @@ struct PuzzleDef: Identifiable, Equatable, Sendable {
 
     func evaluate(game: BaseGame, elapsed: Int,
                   usedUndo: Bool, usedHint: Bool) -> DailyResult {
+        let totalMoves = game.movesMade
         let met = goals.map {
-            $0.isMet(game: game, elapsed: elapsed, usedUndo: usedUndo, usedHint: usedHint)
+            $0.isMet(game: game, elapsed: elapsed, usedUndo: usedUndo,
+                     usedHint: usedHint, sessionMoves: totalMoves)
         }
         let outcome: DailyOutcome = game.status == .won ? .won : .lost
         return DailyResult(outcome: outcome, score: game.score, time: elapsed,
-                           moves: game.moves, met: met)
+                           moves: totalMoves, met: met)
     }
 }
 

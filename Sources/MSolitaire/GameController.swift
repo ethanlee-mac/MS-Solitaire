@@ -474,7 +474,7 @@ final class GameController: ObservableObject {
             }
             // 감사에서 시드가 바뀐 도전을 그대로 복원하면 풀 수 없는 판이 다시 나온다.
             // 아직 둔 수가 없을 때만 새 시드로 다시 배분하고, 진행한 판은 그대로 둔다.
-            if saved.snapshot.moves == 0, let active = savedChallenge,
+            if saved.snapshot.movesMade == 0, let active = savedChallenge,
                let seed = Self.currentSeed(for: active, weekStart: currentWeek),
                seed != saved.snapshot.seed {
                 startGame = GameFactory.make(kind: startKind, seed: seed, options: options)
@@ -528,7 +528,7 @@ final class GameController: ObservableObject {
         self.kind = startKind
         self.game = startGame
         self.elapsed = startElapsed
-        self.hasStartedClock = startElapsed > 0 || startGame.moves > 0
+        self.hasStartedClock = startElapsed > 0 || startGame.movesMade > 0
         self.activeChallenge = startChallenge
         self.collectionReturnID = startChallenge.flatMap {
             $0.mode == .collection ? CollectionCatalog.challenge(id: $0.id)?.collection.id : nil
@@ -1110,7 +1110,7 @@ final class GameController: ObservableObject {
     }
 
     var hasProgress: Bool {
-        game.started && game.status == .playing && game.moves > 0
+        game.status == .playing && game.movesMade > 0
     }
 
     // MARK: 오늘의 도전·이벤트
@@ -1399,6 +1399,14 @@ final class GameController: ObservableObject {
         bump()
     }
 
+    /// 패배 되살리기는 실행 취소 예산을 쓰지 않아도 무결점 조건은 깨진다.
+    private func markClimbUndoUsed() {
+        guard var run = climbState.run, run.active else { return }
+        run.markUndoUsed()
+        climbState.run = run
+        saveChallenges()
+    }
+
     /// 수동 다시 시작은 같은 시드로 예산만 되돌린다.
     private func resetClimbStageBudget() {
         guard var run = climbState.run else { return }
@@ -1467,7 +1475,7 @@ final class GameController: ObservableObject {
                                        score: Int, elapsed: Int = 0,
                                        record: ClimbRecord = ClimbRecord()) -> ChallengeSummary {
         let result = DailyResult(outcome: outcome, score: score, time: elapsed,
-                                 moves: game.moves,
+                                 moves: game.movesMade,
                                  met: outcome == .won ? [true] : [false])
         return ChallengeSummary(mode: .climb,
                                 id: "lap-\(run.lap)-stage-\(run.stage + 1)",
@@ -1490,7 +1498,7 @@ final class GameController: ObservableObject {
     private func climbSummaryFromRecord() -> ChallengeSummary? {
         guard let stored = climbState.lastSummary else { return nil }
         let result = DailyResult(outcome: .lost, score: stored.score,
-                                 time: elapsed, moves: game.moves, met: [false])
+                                 time: elapsed, moves: game.movesMade, met: [false])
         return ChallengeSummary(mode: .climb, id: "run-end", kind: kind,
                                 title: L("climb.title"),
                                 labelKey: stored.daily == nil ? "climb.free" : "climb.daily",
@@ -1525,7 +1533,7 @@ final class GameController: ObservableObject {
         }
         guard active.ranked else { return false }
         let result = DailyResult.abandoned(score: game.score, time: elapsed,
-                                           moves: game.moves)
+                                           moves: game.movesMade)
         storeChallengeResult(active: active, result: result)
         return true
     }
@@ -2370,7 +2378,7 @@ final class GameController: ObservableObject {
             redoStack.append(game.snapshot())
             trimRedo()
         }
-        game.restore(snapshot)
+        restoreHistory(snapshot)
         selection = nil
         hint = nil
         message = nil
@@ -2383,7 +2391,9 @@ final class GameController: ObservableObject {
             startTimer()
         }
         usedUndoThisGame = true
-        if isClimbing, !wasLost { spendClimbUndo() }
+        if isClimbing {
+            if wasLost { markClimbUndoUsed() } else { spendClimbUndo() }
+        }
         SoundPlayer.shared.play(.undo)
         save()
         bump()
@@ -2422,7 +2432,7 @@ final class GameController: ObservableObject {
         }
         undoStack.append(game.snapshot())
         trimUndo()
-        game.restore(snapshot)
+        restoreHistory(snapshot)
         selection = nil
         hint = nil
         message = nil
@@ -2442,6 +2452,13 @@ final class GameController: ObservableObject {
     // MARK: 마무리 판정
 
     /// 새 이동을 기록하고 Redo 스택을 비운다.
+    /// 실행 취소·다시 실행은 판 상태만 되돌리고 누적 이동 수는 줄이지 않는다.
+    private func restoreHistory(_ snapshot: GameSnapshot) {
+        let made = game.movesMade
+        game.restore(snapshot)
+        game.movesMade = max(made, snapshot.movesMade)
+    }
+
     private func pushUndo(_ snapshot: GameSnapshot) {
         undoStack.append(snapshot)
         trimUndo()
@@ -2461,7 +2478,7 @@ final class GameController: ObservableObject {
     }
 
     private func finishAction() {
-        if game.moves > 0 { hasStartedClock = true }
+        if game.movesMade > 0 { hasStartedClock = true }
         selection = nil
         hint = nil
         // 플레이어의 수와 자동 이동·자동 클리어를 한 묶음으로 되돌린다.
@@ -2556,9 +2573,9 @@ final class GameController: ObservableObject {
             bump()
             return
         }
-        let beforeMoves = game.moves
+        let beforeMoves = game.movesMade
         autoFinishIfPossible(recordUndo: true)
-        guard game.moves != beforeMoves else {
+        guard game.movesMade != beforeMoves else {
             SoundPlayer.shared.play(.invalid)
             showMessage(L("msg.autofinish.none"))
             bump()
@@ -2997,7 +3014,7 @@ final class GameController: ObservableObject {
     // MARK: 표시 도우미
 
     var score: Int { game.score }
-    var moves: Int { game.moves }
+    var moves: Int { game.movesMade }
     var status: GameStatus { game.status }
 
     /// 현재 판의 난이도(0=쉬움 … 3=전문가). 진행 중 옵션을 그대로 반영한다.

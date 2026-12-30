@@ -154,16 +154,17 @@ enum DailyGoal: Equatable, Sendable {
     case noUndo
     case noHint
 
-    func isMet(game: BaseGame, elapsed: Int, usedUndo: Bool, usedHint: Bool) -> Bool {
+    func isMet(game: BaseGame, elapsed: Int, usedUndo: Bool, usedHint: Bool,
+               sessionMoves: Int? = nil, sessionScore: Int? = nil) -> Bool {
         switch self {
         case .win:
             return game.status == .won
         case .score(let target):
-            return game.score >= target
+            return (sessionScore ?? game.score) >= target
         case .time(let limit):
             return elapsed <= limit
         case .moves(let limit):
-            return game.moves <= limit
+            return (sessionMoves ?? game.movesMade) <= limit
         case .noUndo:
             return !usedUndo
         case .noHint:
@@ -236,11 +237,13 @@ struct DailyChallenge: Equatable, Sendable {
 
     func evaluate(game: BaseGame, elapsed: Int,
                   usedUndo: Bool, usedHint: Bool) -> DailyResult {
+        let totalMoves = game.movesMade
         let met = goals.map { $0.isMet(game: game, elapsed: elapsed,
-                                       usedUndo: usedUndo, usedHint: usedHint) }
+                                       usedUndo: usedUndo, usedHint: usedHint,
+                                       sessionMoves: totalMoves) }
         let outcome: DailyOutcome = game.status == .won ? .won : .lost
         return DailyResult(outcome: outcome, score: game.score, time: elapsed,
-                           moves: game.moves, met: met)
+                           moves: totalMoves, met: met)
     }
 
     static func makeGoals(kind: GameKind, seed: UInt64, event: Bool) -> [DailyGoal] {
@@ -371,11 +374,13 @@ struct DailyEvent: Equatable, Sendable {
 
     func evaluate(game: BaseGame, elapsed: Int,
                   usedUndo: Bool, usedHint: Bool) -> DailyResult {
+        let totalMoves = game.movesMade
         let met = goals.map { $0.isMet(game: game, elapsed: elapsed,
-                                       usedUndo: usedUndo, usedHint: usedHint) }
+                                       usedUndo: usedUndo, usedHint: usedHint,
+                                       sessionMoves: totalMoves) }
         let outcome: DailyOutcome = game.status == .won ? .won : .lost
         return DailyResult(outcome: outcome, score: game.score, time: elapsed,
-                           moves: game.moves, met: met)
+                           moves: totalMoves, met: met)
     }
 }
 
