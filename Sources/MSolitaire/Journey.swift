@@ -466,9 +466,29 @@ enum PuzzleCatalog {
     ]
 
     /// 주차·게임·슬롯(0..<3)마다 8개 감사 시드 중 하나를 처음 한 번 랜덤으로 고른다.
+    /// 같은 게임의 슬롯끼리 시드가 겹치면 앞 슬롯이 쓰지 않은 인덱스 중에서
+    /// 키의 파생 시드로 결정적으로 다시 고른다(같은 주차·게임 3슬롯은 서로 다른 시드).
     static func seedIndex(kind: GameKind, slot: Int, weekStart: String) -> Int {
-        ContentBook.shared.pick("puzzle|\(weekStart)|\(kind.rawValue)|\(slot)",
-                                count: seedsPerGame)
+        var used: [Int] = []
+        var picked = 0
+        for current in 0...max(0, slot) {
+            picked = uniqueSeedIndex(kind: kind, slot: current, weekStart: weekStart,
+                                     excluding: used)
+            if current < slot { used.append(picked) }
+        }
+        return picked
+    }
+
+    private static func uniqueSeedIndex(kind: GameKind, slot: Int, weekStart: String,
+                                        excluding used: [Int]) -> Int {
+        let key = "puzzle|\(weekStart)|\(kind.rawValue)|\(slot)"
+        let base = ContentBook.shared.pick(key, count: seedsPerGame)
+        guard used.contains(base) else { return base }
+        let remaining = (0..<seedsPerGame).filter { !used.contains($0) }
+        guard !remaining.isEmpty else { return base }
+        let choice = ContentBook.shared.pick(key, count: remaining.count,
+                                             salt: UInt64(slot + 1))
+        return remaining[choice]
     }
 
     /// 주차별 퍼즐 목록은 한 주 동안 고정이므로 마지막 주차 결과를 재사용한다.
