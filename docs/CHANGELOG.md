@@ -1,5 +1,23 @@
 # CHANGELOG — MS-Solitaire
 
+## v1.1.0 — 카드 디자인 v2 Atelier Modern (2026-12-30)
+- **새 기본 앞면 아틀리에**: `CardFaceStyle`에 4번째 스타일 `.atelier`(rawValue `"atelier"`)를 추가하고 새 설정·
+  `face` 키가 없는 레거시의 기본값을 아틀리에로 변경했다. 저장된 `face` 값은 그대로 존중하며, 알 수 없는 값은
+  기존대로 클래식으로 폴백한다. 설정 → 모양의 Picker·미리보기·i18n(`face.atelier` en/ko, 697:697)에 자동 반영된다.
+- **Atelier Modern 앞면(`CardFaceAtelier.swift`)**: 아이보리 3스톱 종이·얇은 엣지(외곽 0.75pt/상단 0.5pt/하단 0.75pt)·
+  New York Semibold 13.5pt 세리프 인덱스(Georgia Bold 폴백, 기준선 (4.8,13.2), 무늬 8.5pt)·우하단 180° 미러·
+  축소 핍(2·3 22pt → 9·10 12pt)·뾰족한 하트·슬림 다이아·얇은 스페이드/클럽 줄기·코트 패널 (17,15,44,81) 2톤
+  심볼릭 K/Q/J + 브라스 강조선 1개를 구현했다. 실제 보드·드래그·모션·미리보기는 기존 `CardFaceImage` 3x
+  `CGImage`(240×336) 캐시 경로만 사용하고, 기존 앞면 3종과 공용 `SuitArt`·`CardCourt`·`CardCornerIndex`는 불변이다.
+- **전역 마감(Phase 3)**: 선택=브라스 `#A87825`(2pt·8% 틴트·흰 할로 0.5pt), 힌트=코발트 `#2563EB`
+  (2.5pt·출발 10%·목적지 22% 틴트·흰 할로·2.5pt 점선 화살표), 빈 슬롯 r8·1.25pt, 드래그 묶음 맨 아래 카드 뒤
+  그림자 1레이어(#000000 0.28·blur 8·y 4), 뒷면 8종 muted 팔레트·패턴선 0.5pt·alpha ≤0.30.
+  `Palette.accent`는 UI 크롬 전용으로 유지하고 `Metrics.cardRadius`·레이아웃·히트테스트는 변경하지 않았다.
+- **검증**: `swift test` 57/57 · `--selftest` 1557/1557(아틀리에 조형·기하·클리어런스·대비·52장 비트맵·캐시·5♠
+  단일 덩어리·8×8 뒷면 렌더/대비 포함) · `--shots` 62장(대표 4장·52장 그리드·코트·핍·8개 탁자·8×8 뒷면) ·
+  `--bench` spider board 0.74ms·root 7.66ms·memory 94.4MB(예산 2.5/12ms·300MB 내).
+- **버전**: 1.1.0(45) — `build.sh` `APP_VERSION`/`APP_BUILD` 갱신·패키징.
+
 ## v1.0.0 — 검증 시드 확장·상태 복원·창 크기 조절·접근성 (2026-12-29)
 - **검증 시드 풀 50종 이상(v0.9.5)**: 9개 게임·옵션 변형 모두 풀 수 있는 시드를 50개 이상으로 확장(기존 시드는
   앞쪽에 유지, 스파이더 4무늬 포함). `--regenerate-verified` CLI로 결정적 시드 순회 → `Solvability` 검증 →

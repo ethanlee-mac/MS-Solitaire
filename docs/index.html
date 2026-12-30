@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MS-Solitaire — macOS 솔리테어 6게임</title>
-<meta name="description" content="Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기는 네이티브 macOS 솔리테어. 카드 앞면 3종·뒷면 8종·실시간 미리보기, Swift 6 + SwiftUI Canvas, 외부 런타임 없음.">
+<meta name="description" content="Microsoft Solitaire Collection의 6게임을 같은 핵심 규칙으로 즐기는 네이티브 macOS 솔리테어. 카드 앞면 4종(아틀리에 기본)·뒷면 8종·실시간 미리보기, Swift 6 + SwiftUI Canvas, 외부 런타임 없음.">
 <link rel="icon" type="image/png" href="landing/icon.png">
 <style>
   :root {
@@ -181,7 +181,7 @@
         <li data-en="macOS 14+" data-ko="macOS 14+">macOS 14+</li>
         <li data-en="6 games" data-ko="6게임">6게임</li>
         <li data-en="120 collection challenges" data-ko="컬렉션 120도전">컬렉션 120도전</li>
-        <li data-en="3 card faces · 8 card backs" data-ko="카드 앞면 3종 · 뒷면 8종">카드 앞면 3종 · 뒷면 8종</li>
+        <li data-en="4 card faces · 8 card backs" data-ko="카드 앞면 4종 · 뒷면 8종">카드 앞면 4종 · 뒷면 8종</li>
         <li data-en="English · 한국어" data-ko="영어 · 한국어">영어 · 한국어</li>
         <li data-en="No accounts" data-ko="계정 불필요">계정 불필요</li>
       </ul>
@@ -193,7 +193,7 @@
         <div class="shot-frame">
           <img src="landing/play.png" alt="MS-Solitaire Klondike game" data-alt-en="MS-Solitaire Klondike game" data-alt-ko="MS-Solitaire 클론다이크 게임 화면">
         </div>
-        <figcaption data-en="Classic green table, letterpress cards, and a single dark chrome bar — Klondike, draw 1." data-ko="클래식 초록 탁자, 레터프레스 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.">클래식 초록 탁자, 레터프레스 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.</figcaption>
+        <figcaption data-en="Classic green table, ivory cards, and a single dark chrome bar — Klondike, draw 1." data-ko="클래식 초록 탁자, 아이보리 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.">클래식 초록 탁자, 아이보리 카드, 하나의 어두운 상단 바 — 클론다이크 1장 넘기기.</figcaption>
       </figure>
     </section>
 
@@ -229,7 +229,7 @@
         <article class="feature">
           <div class="glyph">⌘</div>
           <h3 data-en="Card art &amp; native polish" data-ko="카드 아트와 네이티브 마감">카드 아트와 네이티브 마감</h3>
-          <p data-en="Three card faces (Classic, Letterpress vertical/horizontal), eight card backs, and a live 224×164 appearance preview. Full undo, smart hints, safe auto-moves, keyboard shortcuts, local-only saves, and one-click Reset All Data." data-ko="카드 앞면 3종(클래식·레터프레스 세로/가로), 카드 뒷면 8종, 224×164 실시간 모양 미리보기. 완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 기기 안에만 저장, 모든 데이터 초기화까지.">카드 앞면 3종(클래식·레터프레스 세로/가로), 카드 뒷면 8종, 224×164 실시간 모양 미리보기. 완전 실행 취소, 영리한 힌트, 안전한 자동 이동, 키보드 단축키, 기기 안에만 저장, 모든 데이터 초기화까지.</p>
+          <p data-en="Four card faces (Atelier Modern default, Classic, Letterpress vertical/horizontal), eight muted card backs, and a live 224×164 appearance preview. Brass selection, cobalt hints with dashed arrows, full undo, safe auto-moves, keyboard shortcuts, local-only saves, and one-click Reset All Data." data-ko="카드 앞면 4종(아틀리에 모던 기본·클래식·레터프레스 세로/가로), 채도를 낮춘 카드 뒷면 8종, 224×164 실시간 모양 미리보기. 브라스 선택 표시, 점선 화살표가 있는 코발트 힌트, 완전 실행 취소, 안전한 자동 이동, 키보드 단축키, 기기 안에만 저장, 모든 데이터 초기화까지.">카드 앞면 4종(아틀리에 모던 기본·클래식·레터프레스 세로/가로), 채도를 낮춘 카드 뒷면 8종, 224×164 실시간 모양 미리보기. 브라스 선택 표시, 점선 화살표가 있는 코발트 힌트, 완전 실행 취소, 안전한 자동 이동, 키보드 단축키, 기기 안에만 저장, 모든 데이터 초기화까지.</p>
         </article>
       </div>
     </section>
@@ -285,13 +285,13 @@
           <div class="shot-frame">
             <img src="landing/board.png" alt="MS-Solitaire FreeCell board">
           </div>
-          <figcaption data-en="Live table with letterpress card faces, fanned columns, and the top bar." data-ko="레터프레스 카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.">레터프레스 카드 앞면과 겹친 열, 상단 바가 있는 실제 탁자.</figcaption>
+          <figcaption data-en="Live table with fanned columns and the top bar." data-ko="겹친 열과 상단 바가 있는 실제 탁자.">겹친 열과 상단 바가 있는 실제 탁자.</figcaption>
         </figure>
         <figure>
           <div class="shot-frame">
             <img src="landing/settings.png" alt="MS-Solitaire settings">
           </div>
-          <figcaption data-en="Settings: live 224×164 appearance preview, three card faces, eight card backs, table themes, language, and Reset All Data." data-ko="설정: 224×164 실시간 모양 미리보기, 카드 앞면 3종·뒷면 8종, 탁자 테마, 언어, 모든 데이터 초기화.">설정: 224×164 실시간 모양 미리보기, 카드 앞면 3종·뒷면 8종, 탁자 테마, 언어, 모든 데이터 초기화.</figcaption>
+          <figcaption data-en="Settings: live 224×164 appearance preview, card faces, card backs, table themes, language, and Reset All Data." data-ko="설정: 224×164 실시간 모양 미리보기, 카드 앞면·뒷면, 탁자 테마, 언어, 모든 데이터 초기화.">설정: 224×164 실시간 모양 미리보기, 카드 앞면·뒷면, 탁자 테마, 언어, 모든 데이터 초기화.</figcaption>
         </figure>
         <figure>
           <div class="shot-frame">
@@ -335,7 +335,7 @@ open ~/Applications/MS-Solitaire.app</code></pre>
 
 <footer>
   <div class="wrap">
-    <span>© MS-Solitaire · MIT License · v1.0.0</span>
+    <span>© MS-Solitaire · MIT License · v1.1.0</span>
     <span class="spacer"></span>
     <a href="https://github.com/ethanlee-mac/MS-Solitaire" data-en="GitHub repository" data-ko="GitHub 저장소">GitHub 저장소</a>
     <a href="https://github.com/ethanlee-mac/MS-Solitaire/releases" data-en="Releases" data-ko="릴리스">릴리스</a>
