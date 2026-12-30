@@ -1,7 +1,7 @@
 # DESIGN — MS-Solitaire
 
 > design_profile: **custom** (Microsoft Solitaire Collection 참고, macOS 14+)
-> 기준일 2026-12-30 · 앱 v1.1.0 (빌드 45) — 카드 디자인 v2 아틀리에 모던(새 기본 앞면)·전역 마감(선택/힌트/슬롯/드래그 그림자/뒷면 muted)·검증 시드 풀 50종 이상·ContentBook/Undo·Redo·창 크기 조절·접근성/키보드
+> 기준일 2026-12-30 · 앱 v1.1.1 (빌드 46) — 카드 디자인 v2 아틀리에 모던(새 기본 앞면)·전역 마감(선택/힌트/슬롯/드래그 그림자/뒷면 muted)·검증 시드 풀 50종 이상·ContentBook/Undo·Redo·창 크기 조절·접근성/키보드·규칙 우회 차단(누적 이동 `movesMade`)
 
 ## 1. 디자인 방향
 - 클래식 솔리테어 탁자: 짙은 초록 펠트 + 위에서 내려오는 부드러운 빛 + 가장자리 비네트.
