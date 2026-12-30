@@ -3582,6 +3582,17 @@ enum SelfTest {
         expect(GameKind.allCases.allSatisfy {
             PuzzleCatalog.puzzles(for: $0, weekStart: weekStart).count == 3
         }, "게임당 퍼즐 3개")
+        for kind in GameKind.allCases {
+            let slots = PuzzleCatalog.puzzles(for: kind, weekStart: weekStart)
+            let indices = slots.map {
+                PuzzleCatalog.seedIndex(kind: kind, slot: $0.number - 1,
+                                        weekStart: weekStart)
+            }
+            expect(Set(indices).count == slots.count,
+                   "퍼즐 시드 인덱스 중복 없음", "\(kind.rawValue): \(indices)")
+            expect(Set(slots.map(\.seed)).count == slots.count,
+                   "퍼즐 시드 중복 없음", kind.rawValue)
+        }
         expect(all.allSatisfy {
             $0.goals.count == 3 && $0.goals[0] == .win && $0.goals[2] == .noHint
         }, "퍼즐 목표 승리+기준+힌트 없이")
