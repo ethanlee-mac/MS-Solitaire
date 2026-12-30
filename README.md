@@ -111,6 +111,12 @@ Requires macOS 14+ and Xcode command line tools.
 
 ## Status
 
+v1.1.1 — rule-audit fixes: undo and redo now preserve a monotonic move counter (`movesMade`), so the HUD,
+records, move-limit goals, puzzle pars, and saved games can no longer be gamed by undoing moves; stock draws
+are counted too. Reviving after a Climb loss now breaks the flawless bonus, and the week's three puzzles of
+the same game get distinct seeds. Rules tests 58/58, headless self-test 1581/1581 (`--bench`: Spider 104-card
+board 0.70ms, memory 77.7MB).
+
 v1.1.0 — Atelier Modern card design: a new fourth card face becomes the default while saved `face` values
 stay respected (Classic, Letterpress vertical/horizontal remain selectable). Atelier uses ivory three-stop paper,
 hairline edges, 13.5pt New York serif indices (Georgia Bold fallback), reduced pips, and symbolic two-tone court
@@ -200,7 +206,7 @@ a 52-card album, a weekly-rotating 18-puzzle par lab, and six game ranks),
 the Star Club (20 levels, honor I–X, 8 tables, 8 card backs, 18 badges),
 collections (5 game + 16 mixed, 120 challenges with every seed verified winnable),
 restart-the-same-deal, return-to-challenge-list, auto-move/auto-clear, an active-adventure chip that returns to the run in progress, card animations, and synthesized sound effects.
-The packaged app installs to `~/Applications/MS-Solitaire.app` (v1.1.0, build 45).
+The packaged app installs to `~/Applications/MS-Solitaire.app` (v1.1.1, build 46).
 
 ## Install
 
