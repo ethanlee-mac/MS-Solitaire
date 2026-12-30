@@ -58,8 +58,7 @@ public final class Klondike: BaseGame {
             setCards(wasteID, [])
             passes += 1
             score -= (drawCount == 3) ? 20 : 0
-            moves += 1
-            started = true
+            registerMove()
             refreshStatus()
             return
         }
@@ -70,8 +69,7 @@ public final class Klondike: BaseGame {
         remaining.removeLast(take)
         setCards(stockID, remaining)
         addCards(drawn, to: wasteID)
-        moves += 1
-        started = true
+        registerMove()
         refreshStatus()
     }
 

@@ -254,6 +254,11 @@ struct ClimbRun: Codable, Equatable, Sendable {
         usedUndo = true
     }
 
+    /// 패배 되살리기처럼 예산은 쓰지 않지만 실행 취소를 한 경우.
+    mutating func markUndoUsed() {
+        usedUndo = true
+    }
+
     mutating func spendHint() {
         stageHint = max(0, stageHint - 1)
     }
