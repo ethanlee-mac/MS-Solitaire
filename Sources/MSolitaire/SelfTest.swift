@@ -192,6 +192,7 @@ enum SelfTest {
         emit("atelier-court", AtelierCourtProbe())
         emit("atelier-pips", CardSheetProbe(style: .atelier))
         emit("atelier-tables", AtelierTablesProbe())
+        emit("backs-8x8", BacksGridProbe())
 
         controller.settings.table = "green"
         controller.settings.back = "lattice"
@@ -846,6 +847,49 @@ enum SelfTest {
             .background(LinearGradient(colors: [theme.top, theme.bottom],
                                        startPoint: .top, endPoint: .bottom))
             .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    /// 8개 탁자 × 8개 뒷면 조합 표본.
+    struct BacksGridProbe: View {
+        var body: some View {
+            VStack(spacing: 6) {
+                ForEach(tableKeys, id: \.self) { table in
+                    let theme = tableThemes[table] ?? tableThemes["green"]!
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(table)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.white)
+                        HStack(spacing: 5) {
+                            ForEach(backKeys, id: \.self) { key in
+                                CardBackProbe(key: key, scale: 0.55)
+                            }
+                        }
+                    }
+                    .padding(8)
+                    .background(LinearGradient(colors: [theme.top, theme.bottom],
+                                               startPoint: .top, endPoint: .bottom))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .padding(12)
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+    }
+
+    /// 탁자 배경 위에 뒷면 하나를 그리는 8×8 검사용 조각.
+    struct BackTileProbe: View {
+        let table: String
+        let back: String
+
+        var body: some View {
+            let theme = tableThemes[table] ?? tableThemes["green"]!
+            ZStack {
+                LinearGradient(colors: [theme.top, theme.bottom],
+                               startPoint: .top, endPoint: .bottom)
+                CardBackProbe(key: back, scale: 0.6)
+            }
+            .frame(width: 68, height: 87)
         }
     }
 
@@ -4745,6 +4789,13 @@ enum SelfTest {
                       Palette.atelierInk, 15)
         contrastCheck("아틀리에 종이-레드 대비 ≥4.5:1", Palette.atelierPaper,
                       Palette.atelierRed, 4.5)
+        contrastCheck("선택-종이 대비 ≥3:1", Palette.select, Palette.atelierPaper, 3)
+        contrastCheck("선택-흰색 대비 ≥3:1", Palette.select, .white, 3)
+        if let dark = tableThemes["dark"] {
+            contrastCheck("선택-dark 탁자 대비 ≥3:1", Palette.select, dark.top, 3)
+        }
+        contrastCheck("힌트-종이 대비 ≥4.5:1", Palette.hint, Palette.atelierPaper, 4.5)
+        contrastCheck("힌트-흰색 대비 ≥4.5:1", Palette.hint, .white, 4.5)
         for key in tableKeys {
             guard let theme = tableThemes[key] else {
                 expect(false, "탁자 테마 \(key)")
@@ -4921,6 +4972,30 @@ enum SelfTest {
             expect(two !== three, "화면 배율별 뒷면 비트맵 분리")
             expect(three?.width == Int(size.width * 3), "3x 뒷면 비트맵 크기",
                    "\(three?.width ?? 0)x\(three?.height ?? 0)")
+        }
+
+        // 8개 탁자 × 8개 뒷면: 모든 조합이 렌더되고 팔레트 대비가 충분한지 본다.
+        for table in tableKeys {
+            for back in backKeys {
+                let renderer = ImageRenderer(content: BackTileProbe(table: table, back: back))
+                renderer.scale = 1
+                expect(renderer.cgImage != nil, "뒷면 \(back) × \(table) 렌더")
+            }
+        }
+        for key in backKeys {
+            guard let theme = backThemes[key] else { continue }
+            if let ratio = contrastRatio(theme.hilite, theme.deep) {
+                expect(ratio >= 4.5, "뒷면 \(key) 강조-바탕 대비 ≥4.5:1",
+                       String(format: "%.2f:1", ratio))
+            } else {
+                expect(false, "뒷면 \(key) 대비 계산")
+            }
+            if let ratio = contrastRatio(theme.hilite, theme.mid) {
+                expect(ratio >= 4.5, "뒷면 \(key) 강조-중간 대비 ≥4.5:1",
+                       String(format: "%.2f:1", ratio))
+            } else {
+                expect(false, "뒷면 \(key) 중간 대비 계산")
+            }
         }
 
         // 실제 그리기 경로(`drawCardBack(image:)`)로 카드 크기에 그려 본다.

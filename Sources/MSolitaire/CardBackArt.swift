@@ -126,7 +126,7 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             lines.addLine(to: CGPoint(x: x + 104, y: 4))
             x += 8
         }
-        ctx.stroke(lines, with: .color(theme.line.opacity(0.75)), lineWidth: 0.7)
+        ctx.stroke(lines, with: .color(theme.line.opacity(0.30)), lineWidth: 0.5)
     case "rays":
         var lines = Path()
         for d in stride(from: 0, to: 360, by: 12) {
@@ -134,7 +134,7 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             lines.move(to: CGPoint(x: 40, y: 56))
             lines.addLine(to: CGPoint(x: 40 + cos(a) * 85, y: 56 + sin(a) * 85))
         }
-        ctx.stroke(lines, with: .color(theme.line.opacity(0.7)), lineWidth: 0.75)
+        ctx.stroke(lines, with: .color(theme.line.opacity(0.30)), lineWidth: 0.5)
     case "dots":
         var hilite = Path(), line = Path()
         var row = 0
@@ -151,8 +151,8 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             y += 9.5
             row += 1
         }
-        ctx.fill(hilite, with: .color(theme.hilite.opacity(0.85)))
-        ctx.fill(line, with: .color(theme.line.opacity(0.75)))
+        ctx.fill(hilite, with: .color(theme.hilite.opacity(0.30)))
+        ctx.fill(line, with: .color(theme.line.opacity(0.30)))
     case "chevron":
         var path = Path()
         var y: CGFloat = 8
@@ -167,7 +167,7 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             }
             y += 8
         }
-        ctx.stroke(path, with: .color(theme.line.opacity(0.75)), lineWidth: 0.8)
+        ctx.stroke(path, with: .color(theme.line.opacity(0.30)), lineWidth: 0.5)
     case "stars":
         var hilite = Path(), line = Path()
         var row = 0
@@ -187,8 +187,8 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             y += 9.5
             row += 1
         }
-        ctx.fill(hilite, with: .color(theme.hilite.opacity(0.85)))
-        ctx.fill(line, with: .color(theme.line.opacity(0.85)))
+        ctx.fill(hilite, with: .color(theme.hilite.opacity(0.30)))
+        ctx.fill(line, with: .color(theme.line.opacity(0.30)))
     case "waves":
         var path = Path()
         var row = 0
@@ -206,7 +206,7 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             y += 9
             row += 1
         }
-        ctx.stroke(path, with: .color(theme.line.opacity(0.75)), lineWidth: 0.85)
+        ctx.stroke(path, with: .color(theme.line.opacity(0.30)), lineWidth: 0.5)
     case "laurel":
         var pins = Path()
         var x: CGFloat = 8
@@ -215,7 +215,7 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             pins.addLine(to: CGPoint(x: x, y: 106))
             x += 6
         }
-        ctx.stroke(pins, with: .color(theme.hilite.opacity(0.28)), lineWidth: 0.35)
+        ctx.stroke(pins, with: .color(theme.hilite.opacity(0.28)), lineWidth: 0.5)
         var hilite = Path(), line = Path()
         for i in 0..<20 {
             let a = CGFloat(i) / 20 * 2 * .pi - .pi / 2
@@ -225,9 +225,9 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
             let leaf = courtEllipse(cx: cx, cy: cy, rx: 3.1, ry: 1.15, degrees: deg)
             if i % 2 == 0 { hilite.addPath(leaf) } else { line.addPath(leaf) }
         }
-        ctx.fill(hilite, with: .color(theme.hilite.opacity(0.85)))
-        ctx.fill(line, with: .color(theme.line.opacity(0.85)))
-        ctx.stroke(courtCircle(40, 56, 13.4), with: .color(theme.line.opacity(0.7)), lineWidth: 0.6)
+        ctx.fill(hilite, with: .color(theme.hilite.opacity(0.30)))
+        ctx.fill(line, with: .color(theme.line.opacity(0.30)))
+        ctx.stroke(courtCircle(40, 56, 13.4), with: .color(theme.line.opacity(0.30)), lineWidth: 0.5)
     case "aurora":
         for i in 0..<7 {
             let base = 14 + CGFloat(i) * 13
@@ -243,8 +243,8 @@ private func drawBackPattern(_ ctx: inout GraphicsContext, style: String, theme:
                           control2: CGPoint(x: 66, y: base + amp),
                           to: CGPoint(x: 80, y: base - amp * 0.4))
             let color = i % 2 == 0 ? theme.hilite : theme.line
-            let width = 3.2 - CGFloat(i % 3) * 0.6
-            ctx.stroke(path, with: .color(color.opacity(i % 2 == 0 ? 0.32 : 0.55)),
+            let width = 2.8 - CGFloat(i % 3) * 0.5
+            ctx.stroke(path, with: .color(color.opacity(i % 2 == 0 ? 0.20 : 0.28)),
                        style: StrokeStyle(lineWidth: width, lineCap: .round))
         }
     default:

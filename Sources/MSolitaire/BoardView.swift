@@ -415,6 +415,21 @@ struct BoardView: View {
         drawMotion(&ctx)
 
         if let drag {
+            // 드래그 묶음 맨 아래 카드 자리에 그림자 레이어를 1회만 깐다.
+            // 카드 도형 내부는 클리핑으로 비워 실제 카드가 그대로 보이게 한다.
+            if let base = drag.rects.first {
+                let shadowRect = base.offsetBy(dx: drag.translation.width,
+                                               dy: drag.translation.height)
+                let card = cardRect(shadowRect)
+                let outer = Path(CGRect(x: shadowRect.minX - 24, y: shadowRect.minY - 24,
+                                        width: shadowRect.width + 48,
+                                        height: shadowRect.height + 48))
+                var shadowCtx = ctx
+                shadowCtx.clip(to: outer.subtracting(card))
+                shadowCtx.addFilter(.shadow(color: Palette.atelierDragShadow,
+                                            radius: 8, x: 0, y: 4))
+                shadowCtx.fill(card, with: .color(.black))
+            }
             for (offset, card) in drag.cards.enumerated() {
                 let base: CGRect
                 if offset < drag.rects.count {
@@ -459,12 +474,16 @@ struct BoardView: View {
         }
     }
 
+    // Phase 3 전역 마감: 선택=브라스(2pt·8% 틴트), 힌트=코발트(2.5pt·10%/22% 틴트·점선 화살표), 둘 다 흰 할로 0.5pt.
     private func drawSelection(_ ctx: inout GraphicsContext) {
         guard let selection = controller.selection,
               let rect = layout.selectionRect(pile: selection.pile,
                                               index: selection.index)
         else { return }
-        drawHighlight(&ctx, rect: rect)
+        let outer = rect.insetBy(dx: -2, dy: -2)
+        ctx.fill(Path(roundedRect: outer, cornerRadius: Metrics.cardRadius + 2),
+                 with: .color(Palette.select.opacity(0.08)))
+        drawHighlight(&ctx, rect: rect, color: Palette.select, lineWidth: 2, halo: true)
     }
 
     private func drawHint(_ ctx: inout GraphicsContext) {
@@ -488,19 +507,19 @@ struct BoardView: View {
         if let source {
             let outer = source.insetBy(dx: -2, dy: -2)
             ctx.fill(Path(roundedRect: outer, cornerRadius: Metrics.cardRadius + 2),
-                     with: .color(Palette.accent.opacity(0.10)))
-            drawHighlight(&ctx, rect: source, color: Palette.accent, lineWidth: 3)
+                     with: .color(Palette.hint.opacity(0.10)))
+            drawHighlight(&ctx, rect: source, color: Palette.hint, lineWidth: 2.5, halo: true)
         }
         if let target {
             let outer = target.insetBy(dx: -2, dy: -2)
             ctx.fill(Path(roundedRect: outer, cornerRadius: Metrics.cardRadius + 2),
-                     with: .color(Palette.accent.opacity(0.22)))
-            drawHighlight(&ctx, rect: target, color: Palette.accent, lineWidth: 3)
+                     with: .color(Palette.hint.opacity(0.22)))
+            drawHighlight(&ctx, rect: target, color: Palette.hint, lineWidth: 2.5, halo: true)
             if let source { drawHintArrow(&ctx, from: source, to: target) }
         }
         if let partner = hint.partner, partner != hint.from, partner != hint.to,
            let rect = layout.rect(of: partner) {
-            drawHighlight(&ctx, rect: rect, color: Palette.accent, lineWidth: 3)
+            drawHighlight(&ctx, rect: rect, color: Palette.hint, lineWidth: 2.5, halo: true)
         }
     }
 
@@ -522,8 +541,11 @@ struct BoardView: View {
         var line = Path()
         line.move(to: start)
         line.addLine(to: end)
-        ctx.stroke(line, with: .color(Palette.accent.opacity(0.9)),
-                   style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [7, 5]))
+        let lineStyle = StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [7, 5])
+        var lineHalo = lineStyle
+        lineHalo.lineWidth += 1
+        ctx.stroke(line, with: .color(Color.white.opacity(0.65)), style: lineHalo)
+        ctx.stroke(line, with: .color(Palette.hint), style: lineStyle)
         let angle = atan2(end.y - start.y, end.x - start.x)
         let head: CGFloat = 11
         var arrowHead = Path()
@@ -532,8 +554,11 @@ struct BoardView: View {
         arrowHead.addLine(to: end)
         arrowHead.addLine(to: CGPoint(x: end.x - head * cos(angle + .pi / 7),
                                       y: end.y - head * sin(angle + .pi / 7)))
-        ctx.stroke(arrowHead, with: .color(Palette.accent),
-                   style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+        let headStyle = StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
+        var headHalo = headStyle
+        headHalo.lineWidth += 1
+        ctx.stroke(arrowHead, with: .color(Color.white.opacity(0.65)), style: headHalo)
+        ctx.stroke(arrowHead, with: .color(Palette.hint), style: headStyle)
     }
 
     private func drawStockCount(_ ctx: inout GraphicsContext, count: Int, rect: CGRect) {
