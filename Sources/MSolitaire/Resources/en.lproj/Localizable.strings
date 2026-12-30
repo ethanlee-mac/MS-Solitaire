@@ -449,6 +449,7 @@
 "face.classic" = "Classic";
 "face.letterpress" = "Letterpress · Vertical";
 "face.letterpress.horizontal" = "Letterpress · Horizontal";
+"face.atelier" = "Atelier";
 
 /* v0.5 — 오늘의 보물·임무·변형 */
 "treasure.help" = "Today's treasure: bring the three gold-framed cards to a foundation or clear them from the table.";

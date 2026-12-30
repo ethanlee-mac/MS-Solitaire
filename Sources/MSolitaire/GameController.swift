@@ -34,8 +34,8 @@ enum LanguageSetting: String, Codable, CaseIterable, Identifiable {
 struct AppSettings: Codable, Equatable {
     var table: String = "green"
     var back: String = "lattice"
-    /// 카드 앞면 스타일(`CardFaceStyle.rawValue`). 예전 설정엔 없으며 기본은 클래식.
-    var face: String = CardFaceStyle.classic.rawValue
+    /// 카드 앞면 스타일(`CardFaceStyle.rawValue`). 예전 설정엔 없으며 새 기본은 아틀리에.
+    var face: String = CardFaceStyle.atelier.rawValue
     var language: LanguageSetting = .system
     var klondikeDraw: Int = 1
     var spiderSuits: Int = 1
@@ -58,7 +58,7 @@ struct AppSettings: Codable, Equatable {
         table = try container.decodeIfPresent(String.self, forKey: .table) ?? "green"
         back = try container.decodeIfPresent(String.self, forKey: .back) ?? "lattice"
         face = try container.decodeIfPresent(String.self, forKey: .face)
-            ?? CardFaceStyle.classic.rawValue
+            ?? CardFaceStyle.atelier.rawValue
         language = try container.decodeIfPresent(LanguageSetting.self, forKey: .language) ?? .system
         klondikeDraw = try container.decodeIfPresent(Int.self, forKey: .klondikeDraw) ?? 1
         spiderSuits = try container.decodeIfPresent(Int.self, forKey: .spiderSuits) ?? 1

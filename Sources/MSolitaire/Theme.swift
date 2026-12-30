@@ -101,6 +101,17 @@ enum Palette {
     static let controlHover = Color.white.opacity(0.18)
     static let controlFG = Color(hex: "#F6F3EA")
     static let controlDisabled = Color(hex: "#7F8C80")
+
+    // 카드 아트 v3(Atelier Modern) 토큰 — `docs/DESIGN.md` §2.
+    static let atelierPaperTop = Color(hex: "#FDFCF9")
+    static let atelierPaper = Color(hex: "#F8F6F0")
+    static let atelierPaperBottom = Color(hex: "#F1EEE6")
+    static let atelierInk = Color(hex: "#1C1F24")
+    static let atelierRed = Color(hex: "#B32635")
+    static let atelierEdge = Color(hex: "#DCD7CB")
+    static let atelierEdgeLight = Color.white.opacity(0.65)
+    static let atelierEdgeShade = Color(hex: "#C9C3B5").opacity(0.45)
+    static let atelierBrass = Color(hex: "#A87825")
 }
 
 struct TableTheme {

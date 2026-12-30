@@ -15,12 +15,15 @@ enum CardFaceStyle: String, CaseIterable {
     case letterpress
     /// 레터프레스 B안 — 가로 세리프 인덱스(Georgia Bold 17pt + 옆 무늬 12.4pt).
     case letterpressHorizontal
+    /// 아틀리에 모던 — 아이보리 종이·잉크·세리프 13.5pt 인덱스·축소 핍·얇은 코트 패널. 새 기본값.
+    case atelier
 
     var titleKey: String {
         switch self {
         case .classic: return "face.classic"
         case .letterpress: return "face.letterpress"
         case .letterpressHorizontal: return "face.letterpress.horizontal"
+        case .atelier: return "face.atelier"
         }
     }
 

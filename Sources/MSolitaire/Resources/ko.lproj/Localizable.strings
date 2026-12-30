@@ -449,6 +449,7 @@
 "face.classic" = "클래식";
 "face.letterpress" = "레터프레스 · 세로";
 "face.letterpress.horizontal" = "레터프레스 · 가로";
+"face.atelier" = "아틀리에";
 
 /* v0.5 — 오늘의 보물·임무·변형 */
 "treasure.help" = "오늘의 보물: 금테 카드 3장을 파운데이션에 올리거나 판에서 없애면 찾은 것으로 칩니다.";

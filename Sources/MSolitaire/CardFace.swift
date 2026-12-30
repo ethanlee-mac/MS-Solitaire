@@ -357,6 +357,8 @@ func drawCardFaceVector(_ ctx: inout GraphicsContext, card: Card, rect: CGRect,
         drawLetterpressCardFace(&ctx, card: card, rect: rect, horizontal: false, treasure: treasure)
     case .letterpressHorizontal:
         drawLetterpressCardFace(&ctx, card: card, rect: rect, horizontal: true, treasure: treasure)
+    case .atelier:
+        drawAtelierCardFaceVector(&ctx, card: card, rect: rect, treasure: treasure)
     }
 }
 
