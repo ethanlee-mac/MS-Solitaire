@@ -1393,6 +1393,47 @@ enum SelfTest {
                "스파이더: 스톡 잠김+탁자 이동 있음 → 패배 아님")
         expect(controller.game.hint()?.action == .move,
                "스파이더: 이동이 남아 있으면 힌트 제공")
+
+        // 더블클릭 판정은 시스템 설정을 따른다.
+        expect(BoardView.doubleTapInterval == NSEvent.doubleClickInterval
+               && BoardView.doubleTapInterval > 0,
+               "더블클릭 간격은 macOS 시스템 설정", "\(BoardView.doubleTapInterval)")
+
+        // 더블탭 자동 이동: 같은 무늬 시퀀스 전체를 같은 무늬 윗랭크로 옮긴다.
+        let auto = GameController()
+        auto.newGame(kind: .spider)
+        clear(auto.game)
+        put(auto.game, .tableau, 0,
+            [card(.nine, .spades), card(.eight, .spades), card(.seven, .spades)])
+        put(auto.game, .tableau, 1, [card(.ten, .hearts)])
+        put(auto.game, .tableau, 2, [card(.ten, .spades)])
+        auto.bump()
+        auto.doubleTap(pile: PileID(.tableau, 0), index: 0)
+        expect(auto.game.pile(PileID(.tableau, 2)).count == 4
+               && auto.game.pile(PileID(.tableau, 0)).isEmpty,
+               "스파이더 더블탭: 같은 무늬 시퀀스 전체 자동 이동")
+        auto.undo()
+        expect(auto.game.pile(PileID(.tableau, 0)).count == 3
+               && auto.game.pile(PileID(.tableau, 2)).count == 1,
+               "스파이더 자동 이동 실행 취소")
+
+        // 빈 열로는 카드가 남는 이동만 허용하고, 열 전체 자리바꿈은 하지 않는다.
+        clear(auto.game)
+        put(auto.game, .tableau, 0, [card(.nine, .spades), card(.eight, .spades)])
+        put(auto.game, .tableau, 1, [])
+        auto.bump()
+        auto.doubleTap(pile: PileID(.tableau, 0), index: 1)
+        expect(auto.game.pile(PileID(.tableau, 1)).count == 1
+               && auto.game.pile(PileID(.tableau, 0)).count == 1,
+               "스파이더 더블탭: 빈 열로 단일 카드 이동")
+        clear(auto.game)
+        put(auto.game, .tableau, 0, [card(.eight, .spades)])
+        put(auto.game, .tableau, 1, [])
+        auto.bump()
+        auto.doubleTap(pile: PileID(.tableau, 0), index: 0)
+        expect(auto.game.pile(PileID(.tableau, 0)).count == 1
+               && auto.game.pile(PileID(.tableau, 1)).isEmpty,
+               "스파이더 더블탭: 열 전체 빈 열 자리바꿈은 안 함")
     }
 
     private static func checkPyramid() {
