@@ -1,6 +1,7 @@
 // BoardView.swift — 카드 판을 Canvas 하나로 그리고 입력(클릭·드래그)과 이동 애니메이션을 처리한다.
 
 import SwiftUI
+import AppKit
 import QuartzCore
 import MSolitaireKit
 
@@ -201,6 +202,9 @@ struct BoardView: View {
 
     // MARK: 입력
 
+    /// 두 번째 클릭을 더블클릭으로 인정하는 간격. macOS 시스템 더블클릭 설정을 따른다.
+    static var doubleTapInterval: TimeInterval { NSEvent.doubleClickInterval }
+
     private func tapGesture(viewport: BoardViewport) -> some Gesture {
         SpatialTapGesture()
             .onEnded { value in
@@ -217,7 +221,7 @@ struct BoardView: View {
         if let spot = layout.spot(at: point) {
             let key = "\(spot.pile)-\(spot.index)"
             if let last = lastTap, last.key == key,
-               Date().timeIntervalSince(last.time) < 0.4 {
+               Date().timeIntervalSince(last.time) <= Self.doubleTapInterval {
                 lastTap = nil
                 controller.doubleTap(pile: spot.pile, index: spot.index)
             } else {

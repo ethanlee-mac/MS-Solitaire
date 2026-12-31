@@ -136,18 +136,23 @@ public final class Spider: BaseGame {
     }
 
     public override func autoMoveTarget(from: PileID, at index: Int) -> PileID? {
-        guard let run = movableRun(from: from, at: index), run.count == 1, let card = run.first else {
+        guard let run = movableRun(from: from, at: index), let card = run.first else {
             return nil
         }
-        for t in tableauIDs where t != from {
-            guard let top = topCard(t), top.rank.rawValue == card.rank.rawValue + 1 else { continue }
-            if top.suit == card.suit { return t }
-        }
-        for t in tableauIDs where t != from {
-            guard let top = topCard(t), top.rank.rawValue == card.rank.rawValue + 1 else { continue }
+        // 같은 무늬의 윗랭크 위로 시퀀스 전체를 우선 옮긴다.
+        for t in tableauIDs where t != from && canDrop(run, from: from, to: t) {
+            guard let top = topCard(t), top.suit == card.suit else { continue }
             return t
         }
-        // 빈 열로의 단일 카드 자동 이동은 진전이 없으므로 제안하지 않는다.
+        // 같은 무늬 목표가 없으면 다른 무늬의 윗랭크 위로 옮긴다.
+        for t in tableauIDs where t != from && canDrop(run, from: from, to: t) {
+            if !isEmpty(t) { return t }
+        }
+        // 빈 열은 원래 열에 카드가 남는 경우(index > 0)만 허용한다. 열을 통째로
+        // 옮겨 빈 열 자리만 바꾸는 수는 진전이 없으므로 제안하지 않는다.
+        if index > 0, let empty = tableauIDs.first(where: { $0 != from && isEmpty($0) }) {
+            return empty
+        }
         return nil
     }
 

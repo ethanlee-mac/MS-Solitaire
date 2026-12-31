@@ -175,6 +175,37 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(game.movableRun(from: PileID(.tableau, 1), at: 0))
     }
 
+    func testSpiderAutoMoveRunsAndEmptyColumn() {
+        let game = Spider(seed: 123, options: .standard)
+        clear(game)
+        put(game, .tableau, 0, stack([.nine, .eight, .seven], .spades))
+        put(game, .tableau, 1, [card(.ten, .hearts)])
+        put(game, .tableau, 2, [card(.ten, .spades)])
+        XCTAssertEqual(game.autoMoveTarget(from: PileID(.tableau, 0), at: 0),
+                       PileID(.tableau, 2), "같은 무늬 윗랭크를 먼저 고른다")
+
+        // 시퀀스 일부도 같은 규칙으로 옮길 수 있다.
+        put(game, .tableau, 1, [card(.nine, .hearts)])
+        XCTAssertEqual(game.autoMoveTarget(from: PileID(.tableau, 0), at: 1),
+                       PileID(.tableau, 1), "시퀀스 일부는 다른 무늬 윗랭크로 이동")
+
+        // 같은 무늬 목표가 없으면 다른 무늬 윗랭크를 고른다.
+        put(game, .tableau, 1, [card(.ten, .diamonds)])
+        put(game, .tableau, 2, [])
+        put(game, .tableau, 3, [])
+        XCTAssertEqual(game.autoMoveTarget(from: PileID(.tableau, 0), at: 0),
+                       PileID(.tableau, 1), "같은 무늬가 없으면 다른 무늬 윗랭크")
+
+        // 빈 열은 남는 카드가 있을 때만 허용한다.
+        put(game, .tableau, 1, [])
+        XCTAssertEqual(game.autoMoveTarget(from: PileID(.tableau, 0), at: 1),
+                       PileID(.tableau, 1), "남는 카드가 있으면 빈 열로 시퀀스 일부 이동")
+        XCTAssertNil(game.autoMoveTarget(from: PileID(.tableau, 0), at: 0),
+                     "열 전체를 빈 열로 옮기는 자리바꿈은 제안하지 않는다")
+        XCTAssertEqual(game.autoMoveTarget(from: PileID(.tableau, 0), at: 2),
+                       PileID(.tableau, 1), "남는 카드가 있으면 단일 카드도 빈 열로 이동")
+    }
+
     func testSpiderStockBlockedByEmptyColumn() {
         let game = Spider(seed: 123, options: .standard)
         XCTAssertTrue(game.canDealStock)
